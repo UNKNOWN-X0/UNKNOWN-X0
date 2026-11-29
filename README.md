@@ -20,10 +20,10 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🕵️ <a href="https://github.com/UNKNOWN-X0/Imposter-Game">Imposter Game</a></h3>
-      A word-imposter party game with pass-and-play and online rooms, in English, Thai, or German.<br><br>
+      <h3>🕵️ <a href="https://github.com/UNKNOWN-X0/The-Long-Table">The Long Table</a></h3>
+      Free, customisable party games for friends around one table, on one phone passed around or a phone each. Starts with Imposter, a game of secret words and bluffing, in English, Thai, or German, with your own word packs and a community library.<br><br>
       <code>React</code> <code>Vite</code> <code>Node.js</code><br><br>
-      <a href="https://impostergamebyfocus.netlify.app/"><b>▶ Play it</b></a>
+      <a href="https://unknown-x0.github.io/The-Long-Table/"><b>▶ Play it</b></a>
     </td>
     <td width="50%" valign="top">
       <h3>🤖 <a href="https://github.com/UNKNOWN-X0/Autonomy-Technologies">Autonomy Technologies</a></h3>
