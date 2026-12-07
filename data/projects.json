@@ -1,15 +1,40 @@
 {
-  "name": "UNKNOWN-X0",
+  "name": "Thanate Amornjiraporn",
+  "handle": "UNKNOWN-X0",
   "class": "Browser Toolsmith",
-  "tagline": "I build small, useful things for the browser: games, study tools, and simulators.",
+  "tagline": "I build small, finished tools for the browser: games, study guides and simulators, each one shipped and documented.",
+  "languages": "English · Thai · German",
   "now": "Opening rooms on the public site for The Long Table",
+  "contact": {
+    "linkedin": "https://www.linkedin.com/in/thanate-amornjiraporn-b55a58272/",
+    "linkedin_label": "thanate-amornjiraporn",
+    "email": "f.thanate@gmail.com"
+  },
   "skills": {
-    "game": "Game design",
-    "teach": "Teaching",
-    "sim": "Simulation & maths",
-    "i18n": "Languages & i18n",
-    "systems": "Systems & offline",
-    "tools": "Tools & automation"
+    "game": {
+      "name": "Game design",
+      "icon": "gamepad"
+    },
+    "i18n": {
+      "name": "Languages & i18n",
+      "icon": "languages"
+    },
+    "teach": {
+      "name": "Teaching",
+      "icon": "book-open"
+    },
+    "systems": {
+      "name": "Systems & offline",
+      "icon": "server"
+    },
+    "tools": {
+      "name": "Tools & automation",
+      "icon": "tools"
+    },
+    "sim": {
+      "name": "Simulation & maths",
+      "icon": "calculator"
+    }
   },
   "inventory": [
     "JavaScript",
@@ -18,7 +43,10 @@
     "Node.js",
     "Python",
     "TeX",
-    "Playwright"
+    "Playwright",
+    "GitHub Actions",
+    "Service Workers",
+    "CustomTkinter"
   ],
   "projects": [
     {
@@ -35,7 +63,8 @@
         "game",
         "i18n",
         "systems"
-      ]
+      ],
+      "icon": "users"
     },
     {
       "id": "autonomy",
@@ -51,7 +80,8 @@
         "teach",
         "sim",
         "systems"
-      ]
+      ],
+      "icon": "book-open"
     },
     {
       "id": "blackjack",
@@ -66,7 +96,8 @@
       "skills": [
         "game",
         "sim"
-      ]
+      ],
+      "icon": "coins"
     },
     {
       "id": "oops",
@@ -82,7 +113,8 @@
         "i18n",
         "tools",
         "systems"
-      ]
+      ],
+      "icon": "keyboard"
     },
     {
       "id": "deutsch",
@@ -94,7 +126,8 @@
       "skills": [
         "teach",
         "i18n"
-      ]
+      ],
+      "icon": "languages"
     },
     {
       "id": "world",
@@ -106,7 +139,8 @@
       "skills": [
         "game",
         "tools"
-      ]
+      ],
+      "icon": "map"
     },
     {
       "id": "rpg",
@@ -117,7 +151,8 @@
       "url": "https://unknown-x0.github.io/AI-RPG/",
       "skills": [
         "game"
-      ]
+      ],
+      "icon": "sword"
     },
     {
       "id": "waste",
@@ -129,7 +164,8 @@
       "skills": [
         "teach",
         "i18n"
-      ]
+      ],
+      "icon": "recycle"
     },
     {
       "id": "clicker",
@@ -140,7 +176,8 @@
       "url": "https://github.com/UNKNOWN-X0/Auto-Clicker-Pro",
       "skills": [
         "tools"
-      ]
+      ],
+      "icon": "mouse"
     }
   ]
 }

@@ -1,0 +1,1 @@
+Pixelify Sans, copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans), SIL Open Font License 1.1 (see OFL.txt). Regular (400) and Bold (700) are static instances of the variable font served by Google Fonts, cut with fontTools' instancer. The SVGs contain the glyphs as outlines.

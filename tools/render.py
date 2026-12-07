@@ -1,316 +1,345 @@
 #!/usr/bin/env python3
-"""Render the profile's character sheet from data/projects.json.
+"""Render the profile from data/projects.json.
 
     python3 tools/render.py          write assets/*.svg and README.md
     python3 tools/render.py --check  exit 1 if any output is out of date
 
-No dependencies. Every number shown is derived from the data file: the level is the
-count of public projects, and each attribute bar counts the projects that use it.
+Needs fontTools (pip install fonttools). Every piece of text is drawn as outlines
+from Pixelify Sans (tools/fonts, OFL) and every icon comes from Pixelarticons
+(tools/icons, MIT), so the SVGs look the same on any machine and need no fonts.
+Numbers are derived from the data: the level is the count of public projects and
+each attribute counts the projects tagged with that skill.
 """
 import json
 import os
+import re
 import sys
 from html import escape
 
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.ttLib import TTFont
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.join(ROOT, "tools")
 
-THEMES = {
-    "light": {"paper": "#f6efdf", "panel": "#efe4cc", "ink": "#2a211a", "muted": "#5f5040",
-              "line": "#b9a37e", "accent": "#b4400f", "empty": "#ddd0b4", "field": "#b4400f", "mark": "#f6efdf", "rim": "#e08a4f"},
-    "dark": {"paper": "#161a22", "panel": "#1d222c", "ink": "#ece4d2", "muted": "#b3a993",
-             "line": "#3d4452", "accent": "#f39c3d", "empty": "#2c323e", "field": "#f39c3d", "mark": "#161a22", "rim": "#b86a1f"},
-}
-MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+INK = "#0b0d26"      # frame lines
+BEVEL = "#e9e2cc"    # frame bevel
+GROUND = "#1b1e3f"   # window ground
+PANEL = "#262b5c"    # inset slots
+SLOT_LINE = "#4a5096"
+TEXT = "#f1ecdc"
+MUTED = "#b3b7e0"
+GOLD = "#f2c14e"
+MINT = "#79dcb6"
+EMPTY = "#353b74"
 
-# 5x7 pixel font.
-FONT = {
-    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-    "C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-    "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-    "G": ["01111", "10000", "10000", "10011", "10001", "10001", "01111"],
-    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-    "J": ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
-    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
-    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-    "Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
-    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-    "W": ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
-    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
-    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
-    "0": ["01110", "10011", "10101", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
-    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
-    "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
-    ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
-    " ": ["00000"] * 7,
-}
+U = 3                # one frame pixel
+PAD = 4 * U + 21     # frame (3U) plus inner margin
+CARD = 372           # two cards side by side fit GitHub's profile column
 
 
-def pixel_text(text, x, y, scale, color):
-    """Rects for text in the pixel font; returns (svg, width)."""
-    rects, cx = [], x
-    for ch in text.upper():
-        glyph = FONT.get(ch, FONT[" "])
-        for r, row in enumerate(glyph):
-            c = 0
-            while c < 5:
-                if row[c] == "1":
-                    run = c
-                    while run < 5 and row[run] == "1":
-                        run += 1
-                    rects.append(f'<rect x="{cx + c * scale}" y="{y + r * scale}" width="{(run - c) * scale}" height="{scale}"/>')
-                    c = run
-                else:
-                    c += 1
-        cx += 6 * scale
-    return f'<g fill="{color}">{"".join(rects)}</g>', cx - x - scale
+class Face:
+    def __init__(self, name):
+        font = TTFont(os.path.join(TOOLS, "fonts", f"PixelifySans-{name}.ttf"))
+        self.key = name[0].lower()
+        self.upm = font["head"].unitsPerEm
+        self.cmap = font.getBestCmap()
+        self.glyphs = font.getGlyphSet()
+        self.hmtx = font["hmtx"]
+
+    def glyph(self, ch):
+        return self.cmap.get(ord(ch)) or self.cmap[ord("?")]
+
+    def width(self, text, size):
+        return sum(self.hmtx[self.glyph(c)][0] for c in text) * size / self.upm
+
+    def outline(self, name):
+        pen = SVGPathPen(self.glyphs)
+        self.glyphs[name].draw(pen)
+        return pen.getCommands()
 
 
-def grid(rows, x, y, scale, colors):
-    """Rects for a character-grid sprite; '.' is transparent."""
-    out = []
-    for r, row in enumerate(rows):
-        for c, ch in enumerate(row):
-            if ch != ".":
-                out.append(f'<rect x="{x + c * scale}" y="{y + r * scale}" width="{scale}" height="{scale}" fill="{colors[ch]}"/>')
-    return "".join(out)
+REGULAR, BOLD = Face("Regular"), Face("Bold")
 
 
-def emblem_rows():
-    """A heraldic shield with the X0 monogram and a chevron band."""
-    w, h = 17, 20
-    half = [8] * 12 + [8, 7, 7, 6, 5, 4, 2, 1]
-    inside = [[abs(c - 8) < half[r] for c in range(w)] for r in range(h)]
-    rows = []
-    for r in range(h):
-        row = ""
-        for c in range(w):
-            if not inside[r][c]:
-                row += "."
-                continue
-            edge = r == 0 or not all(0 <= r + dr < h and 0 <= c + dc < w and inside[r + dr][c + dc]
-                                     for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            row += "o" if edge else "f"
-        rows.append(list(row))
-    for r in range(h):                            # inner rim, one cell inside the outline
-        for c in range(w):
-            if rows[r][c] == "f" and any(0 <= r + dr < h and 0 <= c + dc < w and rows[r + dr][c + dc] == "o"
-                                         for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                rows[r][c] = "r"
-    for gx, ch in ((3, "X"), (9, "0")):          # monogram
-        for r, line in enumerate(FONT[ch]):
-            for c, bit in enumerate(line):
-                if bit == "1":
-                    rows[5 + r][gx + c] = "m"
-    return ["".join(r) for r in rows]
+def icon_path(name):
+    with open(os.path.join(TOOLS, "icons", f"{name}.svg"), encoding="utf-8") as f:
+        return " ".join(re.findall(r'\sd="([^"]+)"', f.read()))
 
 
-ICONS = {  # 16x16 sprites; o outline, other letters per palette
-    "long-table": ["................", "......y.........", "......y...y.....", ".....oyo..y.....", ".....owo.oyo....",
-                   "....oooooowoooo.", "..obbbbbbbbbbbbo", "..oBBBBBBBBBBBBo", "..oooooooooooooo", "...ob.......bo..",
-                   "...ob.......bo..", "...ob.......bo..", "...oo.......oo..", "................", "................", "................"],
-    "autonomy": ["................", "..oooooo.oooooo.", ".owwwwwwowwwwwwo", ".owkkkwwowkkkkwo", ".owwwwwwowwwyywo", ".owkkkkwowwwywwo",
-                 ".owwwwwwowwyyywo", ".owkkkwwowwwywwo", ".owwwwwwowwywwwo", ".owkkkkwowwwwwwo", ".owwwwwwowkkkwwo", ".oooooooooooooo.",
-                 "..obbbbbbbbbbbo.", "...oooooooooooo.", "................", "................"],
-    "blackjack": ["................", "...oooooooo.....", "..owwwwwwwwo....", "..owkwwwwwwo....", "..owwwwkwwwo....", "..owwwkkkwwoooo.",
-                  "..owwkkkkkwwwwo.", "..owwkkkkkwwrwo.", "..owwwwkwwwrrro.", "..owwwkkkwwwrwo.", "..owwwwwwwwwwwo.", "..owwwwwwwwwkwo.",
-                  "..oooooooowwwwo.", "..........ooooo.", "................", "................"],
-    "oops": ["................", "................", "..oooooooooooo..", ".owwwwwwwwwwwwo.", ".owwkkwwwwrrwwo.", ".owkwwkwwrwwrwo.",
-             ".owkwwkwwwwwrwo.", ".owkwwkwwwwrwwo.", ".owwkkwwwwrwwwo.", ".owwwwwwwwwwwwo.", ".owwwwwwwwrwwwo.", ".oggggggggggggo.",
-             ".oGGGGGGGGGGGGo.", "..oooooooooooo..", "................", "................"],
-    "deutsch": ["................", ".oooooooooooooo.", ".okkkkkkkkkkkko.", ".okkkkkkkkkkkko.", ".okkkkkkkkkkkko.", ".orrrrrrrrrrrro.",
-                ".orrrrrrrrrrrro.", ".orrrrrrrrrrrro.", ".oyyyyyyyyyyyyo.", ".oyyyyyyyyyyyyo.", ".oyyyyyyyyyyyyo.", ".oooooooooooooo.",
-                "...ooo..........", "...oo...........", "...o............", "................"],
-    "world": ["................", ".....oooooo.....", "...oobbbbbboo...", "..obbgggbbbbbo..", "..obgggggbbbbo..", ".obbggggbbbggbo.",
-              ".obbbgggbbgggbo.", ".obbbbgbbbggggo.", ".obbbbbbbbgggbo.", ".obbggbbbbbggbo.", "..obgggbbbbbbo..", "..obbggbbbbbbo..",
-              "...oobbbbbboo...", ".....oooooo.....", "................", "................"],
-    "rpg": ["................", ".............oo.", "............owo.", "...........owwo.", "..........owwo..", ".........owwo...",
-            "........owwo....", ".......owwo.....", "..oo..owwo......", "..oyooowo.......", "...oyyoo........", "...oyyo.........",
-            "..oyoooyo.......", ".oyo...oo.......", ".oo.............", "................"],
-    "waste": ["................", "................", "..oooooooooooo..", "..oGGGGGGGGGGo..", "...oooooooooo...", "...ogobobyoro....",
-              "...ogobobyoro...", "...ogobobyoro...", "...ogobobyoro...", "...ogobobyoro...", "...ogobobyoro...", "...ogobobyoro...",
-              "...oooooooooo...", "................", "................", "................"],
-    "clicker": ["................", ".y......y.......", "..y....y........", "...........y....", ".....o......y...", ".....oo.........",
-                ".....owo........", ".....owwo.......", ".....owwwo......", ".....owwwwo.....", ".....owwwwwo....", ".....owwoooo....",
-                ".....owo.owo....", ".....oo..owo....", ".........oo.....", "................"],
-}
-ICON_COLORS = {"o": "#3a2c22", "w": "#fbf7ee", "k": "#2a211a", "b": "#b07a43", "B": "#8a5a2b", "y": "#f2b63a",
-               "r": "#c8372d", "g": "#3f9b5a", "G": "#2f7a46"}
-ICON_COLORS_BY_ID = {"world": {"b": "#3d7cc9", "g": "#4f9d5d"}, "waste": {"b": "#3d7cc9"}}
+class Doc:
+    """One SVG: collects glyph and icon definitions so each is written once."""
+
+    def __init__(self, w, h, label):
+        self.w, self.h, self.label = w, h, label
+        self.defs, self.body = {}, []
+
+    def text(self, s, x, y, size, color, face=REGULAR, anchor="start"):
+        if anchor != "start":
+            x -= face.width(s, size) / (2 if anchor == "middle" else 1)
+        k = size / face.upm
+        uses, adv = [], 0
+        for ch in s:
+            g = face.glyph(ch)
+            if ch != " ":
+                gid = f"{face.key}-{re.sub(r'[^A-Za-z0-9]', '_', g)}"
+                if gid not in self.defs:
+                    self.defs[gid] = f'<path id="{gid}" d="{face.outline(g)}"/>'
+                uses.append(f'<use href="#{gid}" x="{adv}"/>')
+            adv += face.hmtx[g][0]
+        self.body.append(f'<g fill="{color}" transform="translate({x:.1f} {y:.1f}) scale({k:.5f} {-k:.5f})">{"".join(uses)}</g>')
+
+    def para(self, s, x, y, size, color, width, face=REGULAR, leading=1.4):
+        """Wrapped text; returns the y below the last line."""
+        line = ""
+        for word in s.split():
+            trial = f"{line} {word}".strip()
+            if line and face.width(trial, size) > width:
+                self.text(line, x, y, size, color, face)
+                y += size * leading
+                line = word
+            else:
+                line = trial
+        if line:
+            self.text(line, x, y, size, color, face)
+            y += size * leading
+        return y
+
+    def icon(self, name, x, y, scale, color):
+        iid = f"i-{name}"
+        if iid not in self.defs:
+            self.defs[iid] = f'<path id="{iid}" d="{icon_path(name)}"/>'
+        self.body.append(f'<use href="#{iid}" fill="{color}" transform="translate({x:.0f} {y:.0f}) scale({scale})" shape-rendering="crispEdges"/>')
+
+    def rect(self, x, y, w, h, fill):
+        self.body.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{fill}" shape-rendering="crispEdges"/>')
+
+    def svg(self):
+        label = escape(self.label, quote=True)
+        h = round(self.h)
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {h}" width="{self.w}" '
+                f'height="{h}" role="img" aria-label="{label}"><title>{label}</title>'
+                f'<defs>{"".join(self.defs.values())}</defs>{window(self.w, h)}{"".join(self.body)}</svg>\n')
 
 
-def fix(rows):
-    return [r[:16].ljust(16, ".") for r in rows]
+def notched(x, y, w, h, n):
+    return (f"{x + n},{y} {x + w - n},{y} {x + w - n},{y + n} {x + w},{y + n} {x + w},{y + h - n} "
+            f"{x + w - n},{y + h - n} {x + w - n},{y + h} {x + n},{y + h} {x + n},{y + h - n} "
+            f"{x},{y + h - n} {x},{y + n} {x + n},{y + n}")
 
 
-def icon_svg(pid):
-    colors = dict(ICON_COLORS, **ICON_COLORS_BY_ID.get(pid, {}))
-    body = grid(fix(ICONS[pid]), 0, 0, 1, colors)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="32" height="32" '
-            f'shape-rendering="crispEdges">{body}</svg>\n')
+def window(w, h):
+    """Pixel window: dark line, warm bevel, dark line, ground; notched corners."""
+    layers = [(0, INK), (U, BEVEL), (2 * U, INK), (3 * U, GROUND)]
+    return "".join(f'<polygon points="{notched(i, i, w - 2 * i, h - 2 * i, U)}" fill="{c}" shape-rendering="crispEdges"/>'
+                   for i, c in layers)
 
 
-def frame(w, h, t):
-    """Paper panel with stepped pixel corners."""
-    s = 6
-    pts = f"{s},0 {w - s},0 {w - s},{s} {w},{s} {w},{h - s} {w - s},{h - s} {w - s},{h} {s},{h} {s},{h - s} 0,{h - s} 0,{s} {s},{s}"
-    inner = 6
-    ipts = (f"{s + inner},{inner} {w - s - inner},{inner} {w - s - inner},{s + inner} {w - inner},{s + inner} "
-            f"{w - inner},{h - s - inner} {w - s - inner},{h - s - inner} {w - s - inner},{h - inner} {s + inner},{h - inner} "
-            f"{s + inner},{h - s - inner} {inner},{h - s - inner} {inner},{s + inner} {s + inner},{s + inner}")
-    return (f'<polygon points="{pts}" fill="{t["line"]}"/>'
-            f'<polygon points="{ipts}" fill="{t["paper"]}"/>')
+def level(data):
+    return len(data["projects"])
 
 
-def header_svg(data, t):
-    w, h = 880, 230
-    level = len(data["projects"])
-    em = emblem_rows()
-    scale = 9
-    em_svg = grid(em, 48, (h - len(em) * scale) // 2, scale,
-                  {"o": t["ink"], "f": t["field"], "m": t["mark"], "r": t["rim"]})
-    x = 48 + 17 * scale + 44
-    title, _ = pixel_text(data["name"], x, 52, 8, t["ink"])
-    cls, cw = pixel_text(data["class"], x, 128, 4, t["accent"])
-    lv, _ = pixel_text(f"LV {level}", x, 172, 4, t["muted"])
-    label = f'{escape(data["name"])}, {escape(data["class"])}, level {level}: the number of public projects'
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" role="img" '
-            f'aria-label="{label}" shape-rendering="crispEdges"><title>{label}</title>'
-            f'{frame(w, h, t)}{em_svg}{title}{cls}{lv}</svg>\n')
+def counts(data):
+    return {k: sum(k in p["skills"] for p in data["projects"]) for k in data["skills"]}
 
 
-def sheet_svg(data, t):
-    w = 560
-    counts = {k: sum(k in p["skills"] for p in data["projects"]) for k in data["skills"]}
-    top = max(counts.values())
-    rows = sorted(data["skills"].items(), key=lambda kv: -counts[kv[0]])
-    y = 44
-    out = []
-    label, _ = pixel_text("ATTRIBUTES", 36, y, 3, t["accent"])
-    out.append(label)
-    y += 46
-    cell, gap = 22, 5
-    for key, name in rows:
-        out.append(f'<text x="36" y="{y + 18}" font-family="{MONO}" font-size="22" fill="{t["ink"]}">{escape(name)}</text>')
-        bx = w - 36 - 34 - top * (cell + gap)
-        for i in range(top):
-            fill = t["accent"] if i < counts[key] else t["empty"]
-            out.append(f'<rect x="{bx + i * (cell + gap)}" y="{y}" width="{cell}" height="{cell}" fill="{fill}"/>')
-        n = counts[key]
-        out.append(f'<text x="{w - 36}" y="{y + 18}" text-anchor="end" font-family="{MONO}" font-size="22" '
-                   f'fill="{t["muted"]}">{n}</text>')
-        y += 40
-    y += 22
-    label, _ = pixel_text("INVENTORY", 36, y, 3, t["accent"])
-    out.append(label)
-    y += 42
-    x, slot_h = 36, 40
-    for item in data["inventory"]:
-        sw = 28 + 13.3 * len(item)
-        if x + sw > w - 36:
-            x, y = 36, y + slot_h + 12
-        out.append(f'<rect x="{x}" y="{y}" width="{sw}" height="{slot_h}" fill="{t["panel"]}" stroke="{t["line"]}" stroke-width="3"/>'
-                   f'<text x="{x + sw / 2}" y="{y + 27}" text-anchor="middle" font-family="{MONO}" font-size="22" '
-                   f'fill="{t["ink"]}">{escape(item)}</text>')
-        x += sw + 12
-    h = y + slot_h + 36
-    desc = "Attributes: " + "; ".join(f"{name}, {counts[k]} of {len(data['projects'])} projects" for k, name in rows)
-    desc += ". Inventory: " + ", ".join(data["inventory"]) + "."
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" role="img" '
-            f'aria-label="{escape(desc)}" shape-rendering="crispEdges"><title>{escape(desc)}</title>'
-            f'{frame(w, h, t)}{"".join(out)}</svg>\n')
+# ---------------------------------------------------------------- windows
+
+def emblem(doc, x, y, scale):
+    """Pixelarticons shield with the X0 monogram set inside it."""
+    doc.icon("shield", x, y, scale, GOLD)
+    doc.text("X0", x + 12 * scale, y + 11.8 * scale, 7 * scale, TEXT, BOLD, anchor="middle")
 
 
-def picture(name, alt, width):
-    return (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="assets/{name}-dark.svg">\n'
-            f'  <img src="assets/{name}-light.svg" width="{width}" alt="{escape(alt)}">\n</picture>')
+def header(data, narrow):
+    lv = level(data)
+    label = (f"{data['name']} ({data['handle']}), {data['class']}, level {lv}. {data['tagline']} "
+             f"Speaks {data['languages'].replace(' · ', ', ')}.")
+    if not narrow:
+        w = 768
+        doc = Doc(w, 0, label)
+        emblem(doc, PAD - 6, PAD - 6, 7)
+        x = PAD + 168 + 26
+        doc.text(data["name"], x, PAD + 34, 40, TEXT, BOLD)
+        doc.text(data["handle"], x, PAD + 70, 20, GOLD, BOLD)
+        doc.text(f"  ·  {data['class']}  ·  Level {lv}", x + BOLD.width(data["handle"], 20), PAD + 70, 20, MUTED)
+        y = doc.para(data["tagline"], x, PAD + 106, 18, TEXT, w - x - PAD)
+        doc.icon("languages", x, y - 4, 1, MUTED)
+        doc.text(data["languages"], x + 32, y + 13, 17, MUTED)
+        doc.h = max(y + 30, PAD + 190) + PAD - 10
+        return doc
+    doc = Doc(CARD, 0, label)
+    emblem(doc, PAD - 4, PAD - 4, 4)
+    x = PAD + 96 + 14
+    first, last = data["name"].split(" ", 1)
+    doc.text(first, x, PAD + 30, 27, TEXT, BOLD)
+    doc.text(last, x, PAD + 62, 27, TEXT, BOLD)
+    doc.text(data["handle"], x, PAD + 90, 16, GOLD, BOLD)
+    y = PAD + 122
+    doc.text(f"{data['class']}  ·  Level {lv}", PAD, y, 17, MUTED)
+    y = doc.para(data["tagline"], PAD, y + 30, 16, TEXT, CARD - 2 * PAD)
+    doc.icon("languages", PAD, y - 4, 1, MUTED)
+    doc.text(data["languages"], PAD + 32, y + 13, 16, MUTED)
+    doc.h = y + 30 + PAD - 10
+    return doc
 
 
-def readme(data):
-    level = len(data["projects"])
-    counts = {k: sum(k in p["skills"] for p in data["projects"]) for k in data["skills"]}
-    rows = sorted(data["skills"].items(), key=lambda kv: -counts[kv[0]])
-    sheet_alt = ("Attributes: " + ", ".join(f"{n} {counts[k]}" for k, n in rows)
-                 + ". Inventory: " + ", ".join(data["inventory"]) + ".")
+def attributes(data, h=None):
+    c, total = counts(data), level(data)
+    rows = sorted(data["skills"].items(), key=lambda kv: -c[kv[0]])
+    label = "Attributes, counted from the public projects: " + "; ".join(
+        f"{s['name']} {c[k]} of {total}" for k, s in rows) + "."
+    doc = Doc(CARD, 0, label)
+    doc.text("Attributes", PAD, PAD + 18, 21, GOLD, BOLD)
+    y = PAD + 46
+    name_w = max(REGULAR.width(s["name"], 16) for s in data["skills"].values())
+    bx = PAD + 32 + name_w + 14
+    gap = 2
+    cell = int((CARD - PAD - 24 - bx + gap) / total) - gap
+    for k, s in rows:
+        doc.icon(s["icon"], PAD, y - 2, 1, MUTED)
+        doc.text(s["name"], PAD + 32, y + 15, 16, TEXT)
+        for i in range(total):
+            doc.rect(bx + i * (cell + gap), y + 3, cell, 15, GOLD if i < c[k] else EMPTY)
+        doc.text(str(c[k]), CARD - PAD, y + 16, 17, GOLD, BOLD, anchor="end")
+        y += 32
+    y = doc.para(f"Each bar counts the projects that use the skill, out of {total} public projects.",
+                 PAD, y + 16, 13, MUTED, CARD - 2 * PAD)
+    doc.h = max(h or 0, y + PAD - 14)
+    return doc
 
-    def gh(p):
-        return f"https://github.com/UNKNOWN-X0/{p['repo']}"
+
+def inventory(data, h=None):
+    label = "Inventory: " + ", ".join(data["inventory"]) + "."
+    doc = Doc(CARD, 0, label)
+    doc.text("Inventory", PAD, PAD + 18, 21, GOLD, BOLD)
+    sw, sh, gap = (CARD - 2 * PAD - 10) / 2, 38, 10
+    for i, item in enumerate(data["inventory"]):
+        x = PAD + (i % 2) * (sw + gap)
+        y = PAD + 40 + (i // 2) * (sh + gap)
+        doc.rect(x, y, sw, sh, SLOT_LINE)
+        doc.rect(x + 2, y + 2, sw - 4, sh - 4, PANEL)
+        doc.text(item, x + sw / 2, y + 25, 16, TEXT, anchor="middle")
+    rows = (len(data["inventory"]) + 1) // 2
+    doc.h = max(h or 0, PAD + 40 + rows * (sh + gap) + PAD - 14)
+    return doc
+
+
+def section(title, icon):
+    doc = Doc(CARD, 66, title)
+    x = (CARD - BOLD.width(title, 21) - 34) / 2
+    doc.icon(icon, x, 21, 1, GOLD)
+    doc.text(title, x + 34, 41, 21, TEXT, BOLD)
+    return doc
+
+
+def main_quest(p, h=None):
+    label = f"{p['name']}: {p['pitch']} Feat: {p['fact']}. Built with {p['stack'].replace(' · ', ', ')}. {p['action']} it live."
+    doc = Doc(CARD, 0, label)
+    doc.icon(p["icon"], PAD, PAD, 2, GOLD)
+    x = PAD + 48 + 14
+    y = doc.para(p["name"], x, PAD + 18, 20, TEXT, CARD - x - PAD, BOLD, 1.2)
+    doc.icon("play", x - 4, y - 14, 1, MINT)
+    doc.text(f"{p['action']} live", x + 20, y + 3, 16, MINT, BOLD)
+    y = max(y + 22, PAD + 64) + 8
+    y = doc.para(p["pitch"], PAD, y, 16, TEXT, CARD - 2 * PAD)
+    doc.icon("trophy", PAD - 4, y - 8, 1, GOLD)
+    y = doc.para(p["fact"], PAD + 26, y + 8, 15, GOLD, CARD - 2 * PAD - 26)
+    doc.text(p["stack"], PAD, y + 8, 14, MUTED)
+    doc.h = max(h or 0, y + 8 + PAD - 4)
+    return doc
+
+
+def side_quest(name, icon, text, label, h=None):
+    doc = Doc(CARD, 0, label)
+    doc.icon(icon, PAD, PAD, 2, GOLD)
+    x = PAD + 48 + 14
+    size = 19
+    while BOLD.width(name, size) > CARD - x - PAD - 28:
+        size -= 0.5
+    doc.text(name, x, PAD + 17, size, TEXT, BOLD)
+    doc.icon("external-link", CARD - PAD - 20, PAD - 4, 1, MINT)
+    y = doc.para(text, x, PAD + 42, 15, MUTED, CARD - x - PAD - 8)
+    doc.h = max(h or 0, y + PAD - 18, PAD * 2 + 48)
+    return doc
+
+
+def contact(icon, name, value, label):
+    doc = Doc(CARD, PAD * 2 + 48, label)
+    doc.icon(icon, PAD, PAD, 2, GOLD)
+    x = PAD + 48 + 14
+    doc.text(name, x, PAD + 19, 19, TEXT, BOLD)
+    doc.icon("external-link", CARD - PAD - 20, PAD - 4, 1, MINT)
+    doc.text(value, x, PAD + 44, 15, MUTED)
+    return doc
+
+
+# ---------------------------------------------------------------- page
+
+def build(data):
+    out = {}
+
+    def put(name, doc):
+        out[f"assets/{name}.svg"] = doc.svg()
+
+    put("header", header(data, False))
+    put("header-narrow", header(data, True))
+    h = max(attributes(data).h, inventory(data).h)
+    put("attributes", attributes(data, h))
+    put("inventory", inventory(data, h))
+    put("section-main", section("Main quests", "sword"))
+    put("section-side", section("Side quests", "map"))
+    put("section-contact", section("Contact", "mail"))
 
     main = [p for p in data["projects"] if p["kind"] == "main"]
     side = [p for p in data["projects"] if p["kind"] == "side"]
-    lines = [
-        "<!-- Generated by tools/render.py from data/projects.json. Edit those, not this file. -->",
-        '<p align="center">',
-        picture("header", f"{data['name']}, {data['class']}, level {level}", 880).replace("\n", "\n  "),
-        "</p>",
-        "",
-        f'<p align="center">{escape(data["tagline"])}<br>Most of them run as plain web pages with nothing to install.</p>',
-        "",
-        '<p align="center">🗣️ English · ไทย · Deutsch</p>',
-        "",
-        "## 📜 Character sheet",
-        "",
-        '<p align="center">',
-        picture("sheet", sheet_alt, 560).replace("\n", "\n  "),
-        "</p>",
-        "",
-        f"<sub>Each bar counts the public projects that use that skill. Level {level} is the number of public projects.</sub>",
-        "",
-        "## ⚔️ Main quests",
-        "",
-    ]
-    for p in main:
-        lines += [
-            f'### <img src="assets/icons/{p["id"]}.svg" width="28" height="28" alt=""> [{p["name"]}]({gh(p)})',
-            "",
-            f'{escape(p["pitch"])}<br>🏆 {escape(p["fact"])}<br>'
-            f'<code>{escape(p["stack"])}</code> · <a href="{p["url"]}"><b>▶ {p["action"]}</b></a>',
-            "",
-        ]
-    lines += ["## 🧭 Side quests", ""]
-    for p in side:
-        lines.append(f'- <img src="assets/icons/{p["id"]}.svg" width="20" height="20" alt=""> '
-                     f'**[{p["name"]}]({p["url"]})**: {escape(p["pitch"])}')
-    lines += ["", f"🔨 **Now forging:** {escape(data['now'])}.", ""]
-    return "\n".join(lines)
+    for i in range(0, len(main), 2):
+        pair = main[i:i + 2]
+        mh = max(main_quest(p).h for p in pair)
+        for p in pair:
+            put(f"quest-{p['id']}", main_quest(p, mh))
+    cards = [(p["id"], p["name"], p["icon"], p["pitch"], f"{p['name']}: {p['pitch']}", p["url"]) for p in side]
+    cards.append(("now", "Now forging", "tools", data["now"] + ".", f"Now forging: {data['now']}.",
+                  "https://github.com/UNKNOWN-X0/The-Long-Table"))
+    for j in range(0, len(cards), 2):
+        pair = cards[j:j + 2]
+        sh = max(side_quest(n, i, t, l).h for _, n, i, t, l, _ in pair)
+        for cid, n, i, t, l, _ in pair:
+            put(f"side-{cid}", side_quest(n, i, t, l, sh))
+    c = data["contact"]
+    put("contact-linkedin", contact("linkedin", "LinkedIn", c["linkedin_label"], f"LinkedIn: {c['linkedin_label']}"))
+    put("contact-email", contact("mail", "Email", c["email"], f"Email: {c['email']}"))
 
+    def alt(name):
+        return re.search(r'aria-label="([^"]*)"', out[f"assets/{name}.svg"]).group(1)
 
-def outputs():
-    with open(os.path.join(ROOT, "data", "projects.json"), encoding="utf-8") as f:
-        data = json.load(f)
-    out = {}
-    for name, t in THEMES.items():
-        out[f"assets/header-{name}.svg"] = header_svg(data, t)
-        out[f"assets/sheet-{name}.svg"] = sheet_svg(data, t)
-    for p in data["projects"]:
-        out[f"assets/icons/{p['id']}.svg"] = icon_svg(p["id"])
-    out["README.md"] = readme(data)
+    def img(name, href=None):
+        tag = f'<img src="assets/{name}.svg" width="{CARD}" alt="{alt(name)}">'
+        return f'<a href="{href}">{tag}</a>' if href else tag
+
+    def row(*items):
+        return ['<p align="center">', *items, "</p>"]
+
+    lines = ["<!-- Generated by tools/render.py from data/projects.json. Edit those, not this file. -->"]
+    lines += row('<picture><source media="(max-width: 600px)" srcset="assets/header-narrow.svg">'
+                 f'<img src="assets/header.svg" width="768" alt="{alt("header")}"></picture>')
+    lines += row(img("attributes"), img("inventory"))
+    lines += row(img("section-main"))
+    lines += row(*[img(f"quest-{p['id']}", p["url"]) for p in main])
+    lines += row(img("section-side"))
+    lines += row(*[img(f"side-{cid}", url) for cid, *_, url in cards])
+    lines += row(img("section-contact"))
+    lines += row(img("contact-linkedin", c["linkedin"]), img("contact-email", f"mailto:{c['email']}"))
+    out["README.md"] = "\n".join(lines) + "\n"
     return out
 
 
 def main(check):
+    with open(os.path.join(ROOT, "data", "projects.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    outputs = build(data)
     stale = []
-    for rel, text in outputs().items():
+    for rel, text in outputs.items():
         path = os.path.join(ROOT, rel)
         have = open(path, encoding="utf-8").read() if os.path.exists(path) else None
         if have != text:
@@ -319,10 +348,12 @@ def main(check):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
-    if check and stale:
-        print("out of date: " + ", ".join(stale) + " (run python3 tools/render.py)")
+    assets = os.path.join(ROOT, "assets")
+    extra = [f"assets/{f}" for f in sorted(os.listdir(assets)) if f"assets/{f}" not in outputs] if os.path.isdir(assets) else []
+    if check and (stale or extra):
+        print("out of date: " + ", ".join(stale + [f"{f} (unused)" for f in extra]) + " (run python3 tools/render.py)")
         return 1
-    print(("wrote " if stale else "current: ") + (", ".join(stale) if stale else "all outputs"))
+    print(f"{len(stale)} file(s) written" if stale else "current: all outputs")
     return 0
 
 
