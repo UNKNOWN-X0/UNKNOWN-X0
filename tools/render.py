@@ -6,7 +6,7 @@
 
 Needs fontTools (pip install fonttools). Every piece of text is drawn as outlines
 from Pixelify Sans (tools/fonts, OFL) and every icon comes from Pixelarticons
-(tools/icons, MIT), so the SVGs look the same on any machine and need no fonts.
+(tools/icons, MIT), upscaled once with Scale2x, so the SVGs look the same on any machine and need no fonts.
 Numbers are derived from the data: the level is the count of public projects and
 each attribute counts the projects tagged with that skill.
 """
@@ -62,9 +62,86 @@ class Face:
 REGULAR, BOLD = Face("Regular"), Face("Bold")
 
 
-def icon_path(name):
+def icon_cells(name):
+    """Pixelarticons draw on a 24x24 grid with straight edges: rasterize at cell centres (nonzero rule)."""
     with open(os.path.join(TOOLS, "icons", f"{name}.svg"), encoding="utf-8") as f:
-        return " ".join(re.findall(r'\sd="([^"]+)"', f.read()))
+        d = " ".join(re.findall(r'\sd="([^"]+)"', f.read()))
+    polys, cur, x, y, start = [], [], 0.0, 0.0, (0.0, 0.0)
+    for cmd, args in re.findall(r"([MmLlHhVvZz])([^MmLlHhVvZz]*)", d):
+        nums = [float(n) for n in re.findall(r"-?\d*\.?\d+", args)]
+        if cmd in "Zz":
+            if cur:
+                polys.append(cur)
+            cur, (x, y) = [], start
+            continue
+        step = 1 if cmd in "HhVv" else 2
+        for i in range(0, len(nums), step):
+            if cmd in "Mm":
+                nx, ny = (x + nums[i], y + nums[i + 1]) if cmd == "m" else (nums[i], nums[i + 1])
+                if i == 0:
+                    if cur:
+                        polys.append(cur)
+                    cur, start = [(nx, ny)], (nx, ny)
+                else:
+                    cur.append((nx, ny))
+                x, y = nx, ny
+            elif cmd in "Ll":
+                x, y = (x + nums[i], y + nums[i + 1]) if cmd == "l" else (nums[i], nums[i + 1])
+                cur.append((x, y))
+            elif cmd in "Hh":
+                x = x + nums[i] if cmd == "h" else nums[i]
+                cur.append((x, y))
+            else:
+                y = y + nums[i] if cmd == "v" else nums[i]
+                cur.append((x, y))
+    if cur:
+        polys.append(cur)
+
+    def winding(px, py):
+        wn = 0
+        for poly in polys:
+            for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+                if y1 <= py < y2 and (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1) > 0:
+                    wn += 1
+                elif y2 <= py < y1 and (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1) < 0:
+                    wn -= 1
+        return wn
+
+    return {(c, r) for r in range(24) for c in range(24) if winding(c + 0.5, r + 0.5)}
+
+
+def scale2x(cells, n):
+    """Scale2x (EPX): double the grid, smoothing staircase diagonals; the classic pixel-art upscaler."""
+    out = set()
+    for y in range(n):
+        for x in range(n):
+            p = (x, y) in cells
+            a, b, c, d = (x, y - 1) in cells, (x + 1, y) in cells, (x - 1, y) in cells, (x, y + 1) in cells
+            e0 = a if (c == a and c != d and a != b) else p
+            e1 = b if (a == b and a != c and b != d) else p
+            e2 = c if (d == c and d != b and c != a) else p
+            e3 = d if (b == d and b != a and d != c) else p
+            for (dx, dy), on in (((0, 0), e0), ((1, 0), e1), ((0, 1), e2), ((1, 1), e3)):
+                if on:
+                    out.add((2 * x + dx, 2 * y + dy))
+    return out
+
+
+def icon_path(name):
+    """Path of the icon on a 48x48 grid after one Scale2x pass, one subpath per horizontal run.
+    A second pass breaks up the diagonals, so one is the limit."""
+    cells, n = scale2x(icon_cells(name), 24), 48
+    runs = []
+    for y in range(n):
+        x = 0
+        while x < n:
+            if (x, y) in cells:
+                start = x
+                while (x, y) in cells:
+                    x += 1
+                runs.append(f"M{start} {y}h{x - start}v1h{start - x}z")
+            x += 1
+    return "".join(runs)
 
 
 class Doc:
@@ -106,10 +183,13 @@ class Doc:
         return y
 
     def icon(self, name, x, y, scale, color):
+        """Icon drawn 24*scale px wide from its 48x48 Scale2x upscale."""
         iid = f"i-{name}"
         if iid not in self.defs:
             self.defs[iid] = f'<path id="{iid}" d="{icon_path(name)}"/>'
-        self.body.append(f'<use href="#{iid}" fill="{color}" transform="translate({x:.0f} {y:.0f}) scale({scale})" shape-rendering="crispEdges"/>')
+        unit = scale / 2
+        crisp = ' shape-rendering="crispEdges"' if unit == int(unit) else ""
+        self.body.append(f'<use href="#{iid}" fill="{color}" transform="translate({x:.0f} {y:.0f}) scale({unit:g})"{crisp}/>')
 
     def rect(self, x, y, w, h, fill):
         self.body.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{fill}" shape-rendering="crispEdges"/>')
