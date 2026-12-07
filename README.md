@@ -41,7 +41,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>⌨️ <a href="https://github.com/UNKNOWN-X0/Oops-Wrong-Layout">Oops Wrong Layout</a></h3>
-      Fixes text typed under the wrong keyboard layout, across eight layouts, and converts Japanese romaji to hiragana and katakana.<br><br>
+      Fixes text typed under the wrong keyboard layout, across fifteen layouts from Thai and Arabic to Korean and Greek, and turns Japanese romaji into kana. Works offline, with nothing to install.<br><br>
       <code>JavaScript</code> <code>HTML</code> <code>CSS</code><br><br>
       <a href="https://unknown-x0.github.io/Oops-Wrong-Layout/"><b>▶ Open the tool</b></a>
     </td>
@@ -53,5 +53,5 @@
 - [**Deutsch Studieren**](https://unknown-x0.github.io/Deutsch-Studieren/): German vocabulary practice with typing, matching, and spaced repetition.
 - [**World Builder**](https://unknown-x0.github.io/World-Builder/): organises characters, lore, places, and factions for writers and game masters.
 - [**AI RPG**](https://unknown-x0.github.io/AI-RPG/): a fantasy RPG in the browser with Claude as the dungeon master.
-- [**Household Waste Management**](https://unknown-x0.github.io/Household-Waste-Management-System/): a proposal for bringing German waste sorting to Thai households.
+- [**Home Waste Management**](https://unknown-x0.github.io/Household-Waste-Management-System/): German waste sorting adapted for Thai homes, with sorting guides, local recycling routes, and printable Thai labels.
 - [**Auto Clicker Pro**](https://github.com/UNKNOWN-X0/Auto-Clicker-Pro): a Python desktop auto clicker with hotkeys and macro recording.
