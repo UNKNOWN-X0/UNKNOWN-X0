@@ -1,0 +1,23 @@
+name: Check
+
+# The README and assets/ are generated from data/projects.json by tools/render.py.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Generated files match data/projects.json
+        run: |
+          python3 -m pip install --quiet fonttools==4.69.1
+          python3 tools/render.py --check

@@ -1,0 +1,183 @@
+{
+  "name": "Thanate Amornjiraporn",
+  "handle": "UNKNOWN-X0",
+  "class": "Browser Toolsmith",
+  "tagline": "I build small, finished tools for the browser: games, study guides and simulators, each one shipped and documented.",
+  "languages": "English · Thai · German",
+  "now": "Opening rooms on the public site for The Long Table",
+  "contact": {
+    "linkedin": "https://www.linkedin.com/in/thanate-amornjiraporn-b55a58272/",
+    "linkedin_label": "thanate-amornjiraporn",
+    "email": "f.thanate@gmail.com"
+  },
+  "skills": {
+    "game": {
+      "name": "Game design",
+      "icon": "gamepad"
+    },
+    "i18n": {
+      "name": "Languages & i18n",
+      "icon": "languages"
+    },
+    "teach": {
+      "name": "Teaching",
+      "icon": "book-open"
+    },
+    "systems": {
+      "name": "Systems & offline",
+      "icon": "server"
+    },
+    "tools": {
+      "name": "Tools & automation",
+      "icon": "tools"
+    },
+    "sim": {
+      "name": "Simulation & maths",
+      "icon": "calculator"
+    }
+  },
+  "inventory": [
+    "JavaScript",
+    "React",
+    "Vite",
+    "Node.js",
+    "Python",
+    "TeX",
+    "Playwright",
+    "GitHub Actions",
+    "Service Workers",
+    "CustomTkinter"
+  ],
+  "projects": [
+    {
+      "id": "long-table",
+      "name": "The Long Table",
+      "repo": "The-Long-Table",
+      "kind": "main",
+      "pitch": "Party games for friends around one table: one phone passed around, or a phone each in a room.",
+      "fact": "Imposter in English, Thai and German, with community word packs and a room server",
+      "stack": "React · Vite · Node.js",
+      "url": "https://unknown-x0.github.io/The-Long-Table/",
+      "action": "Play",
+      "skills": [
+        "game",
+        "i18n",
+        "systems"
+      ],
+      "icon": "users"
+    },
+    {
+      "id": "autonomy",
+      "name": "From Fundamentals to AI Apocalypse",
+      "repo": "Autonomy-Technologies",
+      "kind": "main",
+      "pitch": "Study guides and interactive labs for the Autonomy Technologies degree at FAU Erlangen-Nürnberg.",
+      "fact": "Programming, engineering maths and electrical engineering, with labs, worked solutions and print-ready PDFs",
+      "stack": "JavaScript · Python · TeX",
+      "url": "https://unknown-x0.github.io/Autonomy-Technologies/",
+      "action": "Study",
+      "skills": [
+        "teach",
+        "sim",
+        "systems"
+      ],
+      "icon": "book-open"
+    },
+    {
+      "id": "blackjack",
+      "name": "Blackjack Analyst",
+      "repo": "Blackjack-Analyst",
+      "kind": "main",
+      "pitch": "A Monte Carlo simulator with configurable rules, sortable results and CSV export.",
+      "fact": "Simulates all 1,326 starting hands",
+      "stack": "JavaScript · Web Workers",
+      "url": "https://unknown-x0.github.io/Blackjack-Analyst/",
+      "action": "Run",
+      "skills": [
+        "game",
+        "sim"
+      ],
+      "icon": "coins"
+    },
+    {
+      "id": "oops",
+      "name": "Oops Wrong Layout",
+      "repo": "Oops-Wrong-Layout",
+      "kind": "main",
+      "pitch": "Fixes text typed under the wrong keyboard layout, and turns Japanese romaji into kana.",
+      "fact": "Fifteen layouts, from Thai and Arabic to Korean and Greek; works offline",
+      "stack": "JavaScript",
+      "url": "https://unknown-x0.github.io/Oops-Wrong-Layout/",
+      "action": "Fix",
+      "skills": [
+        "i18n",
+        "tools",
+        "systems"
+      ],
+      "icon": "keyboard"
+    },
+    {
+      "id": "deutsch",
+      "name": "Deutsch Studieren",
+      "repo": "Deutsch-Studieren",
+      "kind": "side",
+      "pitch": "German vocabulary practice with typing, matching and spaced repetition.",
+      "url": "https://unknown-x0.github.io/Deutsch-Studieren/",
+      "skills": [
+        "teach",
+        "i18n"
+      ],
+      "icon": "languages"
+    },
+    {
+      "id": "world",
+      "name": "World Builder",
+      "repo": "World-Builder",
+      "kind": "side",
+      "pitch": "Organises characters, lore, places and factions for writers and game masters, in 15 genre themes.",
+      "url": "https://unknown-x0.github.io/World-Builder/",
+      "skills": [
+        "game",
+        "tools"
+      ],
+      "icon": "map"
+    },
+    {
+      "id": "rpg",
+      "name": "AI RPG Adventure",
+      "repo": "AI-RPG",
+      "kind": "side",
+      "pitch": "A fantasy RPG in the browser with Claude as the dungeon master, or a free-tier model.",
+      "url": "https://unknown-x0.github.io/AI-RPG/",
+      "skills": [
+        "game"
+      ],
+      "icon": "sword"
+    },
+    {
+      "id": "waste",
+      "name": "Home Waste Management",
+      "repo": "Household-Waste-Management-System",
+      "kind": "side",
+      "pitch": "German waste sorting adapted for Thai homes, with local recycling routes and printable Thai labels.",
+      "url": "https://unknown-x0.github.io/Household-Waste-Management-System/",
+      "skills": [
+        "teach",
+        "i18n"
+      ],
+      "icon": "recycle"
+    },
+    {
+      "id": "clicker",
+      "name": "Auto Clicker Pro",
+      "repo": "Auto-Clicker-Pro",
+      "kind": "side",
+      "pitch": "A Python desktop auto clicker with hotkeys and macro recording.",
+      "url": "https://github.com/UNKNOWN-X0/Auto-Clicker-Pro",
+      "skills": [
+        "tools"
+      ],
+      "icon": "mouse"
+    }
+  ]
+}
