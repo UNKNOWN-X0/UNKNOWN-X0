@@ -13,27 +13,27 @@
   "skills": {
     "game": {
       "name": "Game design",
-      "icon": "gamepad"
+      "icon": "flag-checkered"
     },
     "i18n": {
       "name": "Languages & i18n",
-      "icon": "languages"
+      "icon": "translate"
     },
     "teach": {
       "name": "Teaching",
-      "icon": "book-open"
+      "icon": "book"
     },
     "systems": {
       "name": "Systems & offline",
-      "icon": "server"
+      "icon": "save"
     },
     "tools": {
       "name": "Tools & automation",
-      "icon": "tools"
+      "icon": "cog"
     },
     "sim": {
       "name": "Simulation & maths",
-      "icon": "calculator"
+      "icon": "analytics"
     }
   },
   "inventory": [
@@ -81,7 +81,7 @@
         "sim",
         "systems"
       ],
-      "icon": "book-open"
+      "icon": "graduation-cap"
     },
     {
       "id": "blackjack",
@@ -114,7 +114,7 @@
         "tools",
         "systems"
       ],
-      "icon": "keyboard"
+      "icon": "command"
     },
     {
       "id": "deutsch",
@@ -127,7 +127,7 @@
         "teach",
         "i18n"
       ],
-      "icon": "languages"
+      "icon": "translate"
     },
     {
       "id": "world",
@@ -140,7 +140,7 @@
         "game",
         "tools"
       ],
-      "icon": "map"
+      "icon": "globe"
     },
     {
       "id": "rpg",
@@ -152,7 +152,7 @@
       "skills": [
         "game"
       ],
-      "icon": "sword"
+      "icon": "robot"
     },
     {
       "id": "waste",
@@ -165,7 +165,7 @@
         "teach",
         "i18n"
       ],
-      "icon": "recycle"
+      "icon": "seedlings"
     },
     {
       "id": "clicker",
@@ -177,7 +177,7 @@
       "skills": [
         "tools"
       ],
-      "icon": "mouse"
+      "icon": "pc"
     }
   ]
 }

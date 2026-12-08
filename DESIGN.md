@@ -113,22 +113,22 @@ Windows are rectangles with 3 px notched corners (one frame pixel stepped in). I
 ## Components
 
 ### Cards / Containers
-- **Main quest:** icon 48 (Pixelarticons, gold) · title · mint "▶ Action live" · pitch · gold trophy and feat · muted stack line. Links to the live site.
+- **Main quest:** icon 48 (HackerNoon Pixel Icon Library, gold) · title · mint "▶ Action live" · pitch · gold trophy and feat · muted stack line. Links to the live site.
 - **Side quest / Contact:** icon 48 · title (shrinks to fit beside the mark) · muted line · mint external-link mark top right. Whole card is the link.
 - **Section window:** gold icon at 1x and a centred title.
 
 ### Signature Component
 - **Attribute row:** skill icon at 1x (muted), skill name, a bar of one cell per public project (gold filled, indigo empty), the count in gold. Cell width is computed from the space left after the longest skill name.
-- **Emblem:** the Pixelarticons shield at 168 px (96 px narrow) in gold with the X0 monogram in Bold text colour.
+- **Emblem:** the Pixelarticons shield (`tools/icons/emblem/`, the one icon outside the main set, because it has no shield) at 168 px (96 px narrow) in gold with the X0 monogram in Bold text colour.
 
 ## Do's and Don'ts
 
 ### Do:
 - Change content in `data/projects.json`, run `python3 tools/render.py`, and commit the outputs; CI runs `--check`.
-- Take icons only from Pixelarticons (`tools/icons/`, MIT). The renderer upscales each once with Scale2x to a 48×48 grid, so 48 px icons draw 1 px pixels; never a second pass, which breaks the diagonals.
+- Take icons only from HackerNoon's Pixel Icon Library (`tools/icons/`, MIT, `regular/` style, `brands/` for logos). Its icons draw single-pixel detail on a 24×24 grid. The renderer embeds each icon's own shapes and scales them by a whole number (1x = 24 px, 2x = 48 px) with `crispEdges`; never run an upscaler such as Scale2x or a fractional scale, both of which blur or warp the pixels.
 - Keep alt text complete: each image's alt repeats its content.
 
 ### Don't:
 - Don't add markdown text, badges, emoji or language-stat cards between the windows.
-- Don't draw custom pixel art; extend the icon set from Pixelarticons.
+- Don't draw custom pixel art or mix in other icon sets; extend the icon set from the same library (`@hackernoon/pixel-icon-library` on npm).
 - Don't show private projects or numbers that are not derived from the data.

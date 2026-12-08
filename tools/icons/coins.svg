@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
-  <path d="M6 2h6v2H6zM4 4h2v2H4zm8 0h2v2h-2zm-8 8h2v2H4zm8 0h2v2h-2zm-6 2h6v2H6zM2 6h2v6H2zm12 0h2v6h-2z"/>
-  <path d="M14 8h4v2h-4zm-4 10h2v2h-2zm8-8h2v2h-2zm-6 10h2v2h-2zm6-2h2v2h-2z"/>
-  <path d="M12 20h6v2h-6zm-4-6h2v4H8zm12-2h2v6h-2zM7 6h4v2H7z"/>
-  <path d="M9 6h2v6H9zm6 8h2v4h-2zm-1-2h3v2h-3z"/>
-</svg>
+<svg id="Coins" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="23 4 23 15 22 15 22 16 19 16 19 14 21 14 21 12 19 12 19 10 21 10 21 8 18 8 18 6 20 6 20 4 18 4 18 3 11 3 11 4 9 4 9 5 7 5 7 3 9 3 9 2 11 2 11 1 18 1 18 2 20 2 20 3 22 3 22 4 23 4"/><path d="M15,8V7H12V6H6V7H3V8H1V21H3v1H6v1h6V22h3V21h2V8ZM3,9H6V8h6V9h3v2H12v1H6V11H3ZM15,20H12v1H6V20H3V17H6v1h6V17h3Zm-3-5v1H6V15H3V13H6v1h6V13h3v2Z"/></svg>
