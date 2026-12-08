@@ -39,6 +39,7 @@ C = dict(THEMES["light"])  # the theme being rendered; build() switches it
 PAD = 16             # inner margin of every image
 CARD = 382           # two cards and GitHub's gap between images span WIDE
 WIDE = 768
+INSET = 12           # empty margin each side of every image: a gutter between card columns
 
 
 class Face:
@@ -78,11 +79,26 @@ def icon_shapes(name):
     return re.sub(r'\s(fill|id|class)="[^"]*"', "", inner).strip()
 
 
+def wrap(s, size, width, face=None):
+    """Lines of s that fit in width at this size."""
+    face = face or REGULAR
+    lines, line = [], ""
+    for word in s.split():
+        trial = f"{line} {word}".strip()
+        if line and face.width(trial, size) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return lines + [line] if line else lines
+
+
 class Doc:
     """One SVG: collects glyph and icon definitions so each is written once."""
 
     def __init__(self, w, h, label):
         self.w, self.h, self.label = w, h, label
+        self.cw = w - 2 * INSET  # content width; layout draws from x=0 to cw
         self.defs, self.body = {}, []
 
     def text(self, s, x, y, size, color, face=None, anchor="start"):
@@ -102,18 +118,8 @@ class Doc:
         self.body.append(f'<g fill="{color}" transform="translate({x:.1f} {y:.1f}) scale({k:.5f} {-k:.5f})">{"".join(uses)}</g>')
 
     def para(self, s, x, y, size, color, width, face=None, leading=1.4):
-        face = face or REGULAR
         """Wrapped text; returns the y below the last line."""
-        line = ""
-        for word in s.split():
-            trial = f"{line} {word}".strip()
-            if line and face.width(trial, size) > width:
-                self.text(line, x, y, size, color, face)
-                y += size * leading
-                line = word
-            else:
-                line = trial
-        if line:
+        for line in wrap(s, size, width, face):
             self.text(line, x, y, size, color, face)
             y += size * leading
         return y
@@ -134,7 +140,8 @@ class Doc:
         h = round(self.h)
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {h}" width="{self.w}" '
                 f'height="{h}" role="img" aria-label="{label}"><title>{label}</title>'
-                f'<defs>{"".join(self.defs.values())}</defs>{"".join(self.body)}</svg>\n')
+                f'<defs>{"".join(self.defs.values())}</defs>'
+                f'<g transform="translate({INSET} 0)">{"".join(self.body)}</g></svg>\n')
 
 
 def level(data):
@@ -170,7 +177,7 @@ def emblem(doc, x, y, scale):
 
 def rule(doc, y, block=True):
     """Hairline across the image, with a pixel block at its left end on headings: the only frame there is."""
-    doc.rect(0, y, doc.w, 2, C["line"])
+    doc.rect(0, y, doc.cw, 2, C["line"])
     if block:
         doc.rect(0, y - 2, 6, 6, C["deco"])
 
@@ -190,7 +197,7 @@ def header(data, narrow):
         y = name_base + 34
         doc.text(data["handle"], x, y, 19, C["accent"], SEMI)
         doc.text(rest, x + SEMI.width(data["handle"], 19), y, 19, C["muted"])
-        y = doc.para(data["tagline"], x, y + 34, 17, C["text"], WIDE - x, leading=1.5)
+        y = doc.para(data["tagline"], x, y + 34, 17, C["text"], doc.cw - x, leading=1.5)
         labelled(doc, "translate", x, y + 2, 16, data["languages"], C["muted"])
         doc.h = max(y + 14, top + 168) + PAD
         return doc
@@ -204,7 +211,7 @@ def header(data, narrow):
     y = top + 84 + 34
     doc.text(data["handle"], 0, y, 17, C["accent"], SEMI)
     doc.text(rest, SEMI.width(data["handle"], 17), y, 17, C["muted"])
-    y = doc.para(data["tagline"], 0, y + 30, 16, C["text"], CARD, leading=1.5)
+    y = doc.para(data["tagline"], 0, y + 30, 16, C["text"], doc.cw, leading=1.5)
     labelled(doc, "translate", 0, y + 2, 15, data["languages"], C["muted"])
     doc.h = y + 14 + PAD
     return doc
@@ -230,16 +237,16 @@ def attributes(data, h=None):
     name_w = max(REGULAR.width(s["name"], 15) for s in data["skills"].values())
     bx = 32 + name_w + 14
     gap, bar = 2, 14
-    cell = int((CARD - 24 - bx + gap) / total) - gap
+    cell = int((doc.cw - 24 - bx + gap) / total) - gap
     for k, s in rows:
         cy = y + ROW / 2
         labelled(doc, s["icon"], 0, cy, 15, s["name"], C["text"])
         for i in range(total):
             doc.rect(bx + i * (cell + gap), cy - bar / 2, cell, bar, C["deco"] if i < c[k] else C["empty"])
-        doc.text(str(c[k]), CARD, mid(cy, 16, SEMI), 16, C["text"], SEMI, anchor="end")
+        doc.text(str(c[k]), doc.cw, mid(cy, 16, SEMI), 16, C["text"], SEMI, anchor="end")
         y += ROW
     y = doc.para(f"Each bar counts the projects that use the skill, out of {total} public projects.",
-                 0, y + 22, 13, C["muted"], CARD)
+                 0, y + 22, 13, C["muted"], doc.cw)
     doc.h = max(h or 0, y)
     return doc
 
@@ -248,7 +255,7 @@ def inventory(data, h=None):
     label = "Inventory: " + ", ".join(data["inventory"]) + "."
     doc = Doc(CARD, 0, label)
     y0 = heading(doc, "Inventory", PAD)
-    sw, sh, gap = (CARD - 10) / 2, ROW - 4, 4      # rows share the attribute pitch
+    sw, sh, gap = (doc.cw - 10) / 2, ROW - 4, 4      # rows share the attribute pitch
     for i, item in enumerate(data["inventory"]):
         x = (i % 2) * (sw + gap * 2.5)
         y = y0 + (i // 2) * ROW + 2
@@ -278,32 +285,48 @@ def card_head(doc, icon):
     return 48 + 16, ICON_TOP + 2
 
 
-def main_quest(p, h=None):
+TITLE, PITCH, FACT = 28, 15, 14   # main quest type sizes
+QUEST_CW = CARD - 2 * INSET
+
+
+def quest_lines(p):
+    """How many lines each block of a main quest needs; a row's cards share the maximum."""
+    x = 48 + 16
+    return {"title": len(wrap(p["name"], TITLE, QUEST_CW - x, DISPLAY)),
+            "pitch": len(wrap(p["pitch"], PITCH, QUEST_CW)),
+            "fact": len(wrap(p["fact"], FACT, QUEST_CW - 30))}
+
+
+def main_quest(p, grid=None):
+    """Title, action, pitch, feat and stack, each starting on the row's shared line so the two
+    cards of a row read across: a block shorter than its neighbour leaves the space below it."""
     label = f"{p['name']}: {p['pitch']} Feat: {p['fact']}. Built with {p['stack'].replace(' · ', ', ')}. {p['action']} it live."
+    grid = grid or quest_lines(p)
     doc = Doc(CARD, 0, label)
     x, top = card_head(doc, p["icon"])
-    size = 28
-    y = doc.para(p["name"], x, top + DISPLAY.cap * size, size, C["text"], CARD - x, DISPLAY, 1.0)
-    cy = y - size + 24                                           # action line centred 24 px below the last title baseline
+    base = top + DISPLAY.cap * TITLE
+    doc.para(p["name"], x, base, TITLE, C["text"], doc.cw - x, DISPLAY, 1.0)
+    cy = base + (grid["title"] - 1) * TITLE + 24               # action line, 24 px below the last title line
     labelled(doc, "play", x - 3, cy, 15, f"{p['action']} live", C["action"], SEMI, C["action"], gap=4)
     y = max(cy + 12, ICON_TOP + 48) + 28
-    y = doc.para(p["pitch"], 0, y, 15, C["text"], CARD, leading=1.5)
-    first = y + 8
-    doc.icon("trophy", 0, first - REGULAR.cap * 14 / 2 - 12, 1, C["deco"])
-    y = doc.para(p["fact"], 30, first, 14, C["feat"], CARD - 30, leading=1.5)
+    doc.para(p["pitch"], 0, y, PITCH, C["text"], doc.cw, leading=1.5)
+    y += grid["pitch"] * PITCH * 1.5 + 8
+    doc.icon("trophy", 0, y - REGULAR.cap * FACT / 2 - 12, 1, C["deco"])
+    doc.para(p["fact"], 30, y, FACT, C["feat"], doc.cw - 30, leading=1.5)
+    y += grid["fact"] * FACT * 1.5
     doc.text(p["stack"], 0, y + 6, 13, C["muted"])
-    doc.h = max(h or 0, y + 6 + PAD + 8)
+    doc.h = y + 6 + PAD + 8
     return doc
 
 
 def side_title(doc, name, x, top):
     """Title beside the icon, shrunk to clear the link mark, with the mark centred on its capitals."""
     size = 26
-    while DISPLAY.width(name, size) > CARD - x - 32:
+    while DISPLAY.width(name, size) > doc.cw - x - 32:
         size -= 0.5
     base = top + DISPLAY.cap * size
     doc.text(name, x, base, size, C["text"], DISPLAY)
-    doc.icon("external-link", CARD - 24, base - DISPLAY.cap * size / 2 - 12, 1, C["action"])
+    doc.icon("external-link", doc.cw - 24, base - DISPLAY.cap * size / 2 - 12, 1, C["action"])
     return base
 
 
@@ -311,7 +334,7 @@ def side_quest(name, icon, text, label, h=None):
     doc = Doc(CARD, 0, label)
     x, top = card_head(doc, icon)
     base = side_title(doc, name, x, top)
-    y = doc.para(text, x, base + 26, 14, C["muted"], CARD - x, leading=1.5)
+    y = doc.para(text, x, base + 26, 14, C["muted"], doc.cw - x, leading=1.5)
     doc.h = max(h or 0, y + PAD - 6, ICON_TOP + 48 + PAD)
     return doc
 
@@ -338,9 +361,10 @@ def pages(data):
     main = [p for p in data["projects"] if p["kind"] == "main"]
     for i in range(0, len(main), 2):
         pair = main[i:i + 2]
-        mh = max(main_quest(p).h for p in pair)
+        grid = {k: max(quest_lines(p)[k] for p in pair) for k in ("title", "pitch", "fact")}
         for p in pair:
-            docs[f"quest-{p['id']}"] = main_quest(p, mh)
+            docs[f"quest-{p['id']}"] = main_quest(p, grid)
+            docs[f"quest-{p['id']}-solo"] = main_quest(p)  # phones: one column, no neighbour to line up with
     cards = side_cards(data)
     for j in range(0, len(cards), 2):
         pair = cards[j:j + 2]
@@ -381,8 +405,8 @@ def build(data):
         return (f'<picture>{"".join(src)}<img src="assets/light/{name}.svg" width="{width}" '
                 f'alt="{alts[name]}"></picture>')
 
-    def img(name, href=None, width=CARD):
-        tag = picture(name, width)
+    def img(name, href=None, width=CARD, narrow=None):
+        tag = picture(name, width, narrow)
         return f'<a href="{href}">{tag}</a>' if href else tag
 
     def row(*items):
@@ -394,7 +418,7 @@ def build(data):
     lines += row(picture("header", WIDE, narrow="header-narrow"))
     lines += row(img("attributes"), img("inventory"))
     lines += row(picture("section-main", WIDE, narrow="section-main-narrow"))
-    lines += row(*[img(f"quest-{p['id']}", p["url"]) for p in main])
+    lines += row(*[img(f"quest-{p['id']}", p["url"], narrow=f"quest-{p['id']}-solo") for p in main])
     lines += row(picture("section-side", WIDE, narrow="section-side-narrow"))
     lines += row(*[img(f"side-{cid}", url) for cid, *_, url in side_cards(data)])
     lines += row(picture("section-contact", WIDE, narrow="section-contact-narrow"))

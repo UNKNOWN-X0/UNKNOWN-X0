@@ -43,6 +43,7 @@ typography:
     fontWeight: 400
 spacing:
   inset: "16px"
+  gutter: "12px each side of every image"
   card-width: "382px"
   wide-width: "768px"
 components:
@@ -113,7 +114,8 @@ Two OFL families in `tools/fonts/`, drawn as outlines so no font loads:
 
 - **Header:** 768 px wide, with a narrow 382 px variant served below 600 px through `<picture>`. Section headings have the same narrow variant.
 - **Cards:** every other image is a 382 px card.
-  - Two cards and GitHub's gap between inline images span exactly 768 px, so cards line up with the section rules.
+  - Every image keeps 12 px of empty margin each side, so the two card columns have a gutter of about 28 px (both margins plus GitHub's gap between inline images).
+  - Section rules and the header carry the same margin, so their edges line up with the cards'.
   - Cards in a pair share a height.
   - Cards wrap to one column on phones.
 - **Order:**
@@ -133,6 +135,9 @@ Flat. Structure comes only from hairline rules, with no frames, shadows or panel
 - **Card titles:** start their capitals level with the icon's top.
 - **Trophy:** centres on the first line of the feat.
 - **Rows:** attribute rows and inventory rows share one 32 px pitch, so the two columns line up row for row.
+- **Main quest rows:** the two cards of a row share their line grid.
+  - Title, action line, pitch, feat and stack each start on the same line in both cards; a block shorter than its neighbour leaves space below it.
+  - On phones, where cards stack, each card's `-solo` image keeps its own natural spacing, served through `<picture>`.
 
 ## Shapes
 
