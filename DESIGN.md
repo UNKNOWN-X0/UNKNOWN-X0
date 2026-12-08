@@ -13,8 +13,8 @@ colors:
   dark-text: "#e9ebee"
   dark-muted: "#adb1b7"
   dark-accent: "#ef656b"
-  dark-icon: "#b9bec4"
-  dark-deco: "#d02a3a"
+  dark-icon: "#ef656b"
+  dark-deco: "#b9bec4"
   dark-feat: "#b9bec4"
   dark-empty: "#2a2e33"
   dark-line: "#35383d"
@@ -80,14 +80,15 @@ The values are OKLCH-derived and checked against WCAG on GitHub's page colours (
 | muted | `#4d5b77` (6.8:1) | `#adb1b7` silver (8.8:1) | secondary lines, stacks, captions |
 | accent | `#214bc9` royal (7.2:1) | `#ef656b` crimson (6.1:1) | headings, handle |
 | action | `#214bc9` royal | `#ef656b` crimson | "▷ Play live", the external-link mark |
-| icon | `#214bc9` royal | `#b9bec4` silver | project, skill and section icons |
-| deco | `#b88000` gold (3.4:1) | `#d02a3a` crimson (3.7:1) | emblem shield, filled bar cells, trophies, rule blocks |
+| icon | `#214bc9` royal | `#ef656b` crimson | project, skill and section icons |
+| deco | `#b88000` gold (3.4:1) | `#b9bec4` silver (10.1:1) | emblem shield, filled bar cells, trophies, rule blocks |
 | feat | `#8e6201` antique gold (5.4:1) | `#b9bec4` silver | the feat line on main quests |
 | empty | `#e3e9f5` | `#2a2e33` | empty bar cells, inventory slots |
 | line | `#c1d1f3` | `#35383d` | hairline rules, slot outlines |
-| mono | `#214bc9` royal | `#e9ebee` | X and 0 on the emblem |
+| mono | `#214bc9` royal | `#ef656b` crimson | X and 0 on the emblem |
 
 ### Named Rules
+- **Paired themes.** Every role swaps one for one: white ↔ black, royal blue ↔ crimson, gold ↔ silver. A role that is royal by day is crimson by night, and a gold one is silver; never cross the pairs.
 - **No ground.** Images are transparent; never fill a panel or frame behind content.
 - **Gold is never small text by day.** Bright gold fails on white; gold text uses the antique `feat` value.
 - **Counted, not claimed.** Bars and the level are computed from the data file; never type a number by hand.
@@ -99,7 +100,7 @@ Two OFL families in `tools/fonts/`, drawn as outlines so no font loads:
 - **Space Grotesk:** Regular 400 and SemiBold 600, for everything people read.
 
 ### Hierarchy
-- Name 60 (38 on the narrow header).
+- Name 60 (38 on the narrow header); its capitals start level with the emblem's top.
 - Section headings 34; window headings 30.
 - Card titles 26–28.
 - Body 15–17 at line height 1.5; captions and stacks 13–14.
@@ -126,6 +127,13 @@ Two OFL families in `tools/fonts/`, drawn as outlines so no font loads:
 
 Flat. Structure comes only from hairline rules, with no frames, shadows or panels.
 
+## Alignment
+
+- **Text beside an icon:** text centres its capitals on the icon's centre (`mid()` and `labelled()` in `tools/render.py`, using each font's cap height). This covers attribute rows, section headings, the action line, the languages line and the link marks.
+- **Card titles:** start their capitals level with the icon's top.
+- **Trophy:** centres on the first line of the feat.
+- **Rows:** attribute rows and inventory rows share one 32 px pitch, so the two columns line up row for row.
+
 ## Shapes
 
 - A 2 px hairline rule opens every window and card.
@@ -151,7 +159,8 @@ Flat. Structure comes only from hairline rules, with no frames, shadows or panel
 - **Attribute row:** skill icon at 1x, skill name, a bar of one cell per public project (deco filled, empty otherwise), and the count. Cell width is computed from the space left after the longest skill name.
 - **Emblem:** Streamline's quartered Protect Guard shield (`tools/icons/emblem/`, CC BY 4.0; the one icon outside the main set, because that set has no shield).
   - Drawn on its 21×21 grid at 8x = 168 px (4x = 84 px narrow), in the deco colour.
-  - X and 0 in Jersey 10, in the mono colour, set diagonally in its two open quarters.
+  - X and 0 in Jersey 10, in the mono colour, centred in its two open quarters.
+  - Gold shield with royal letters by day; silver shield with crimson letters by night.
 
 ## Do's and Don'ts
 
