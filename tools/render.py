@@ -5,8 +5,8 @@
     python3 tools/render.py --check  exit 1 if any output is out of date
 
 Needs fontTools (pip install fonttools). Every piece of text is drawn as outlines
-from Pixelify Sans (tools/fonts, OFL) and every icon comes from Pixelarticons
-(tools/icons, MIT), upscaled once with Scale2x, so the SVGs look the same on any machine and need no fonts.
+from Pixelify Sans (tools/fonts, OFL) and every icon comes from HackerNoon's Pixel Icon Library
+(tools/icons, MIT) drawn at whole-pixel scale, so the SVGs look the same on any machine and need no fonts.
 Numbers are derived from the data: the level is the count of public projects and
 each attribute counts the projects tagged with that skill.
 """
@@ -62,86 +62,14 @@ class Face:
 REGULAR, BOLD = Face("Regular"), Face("Bold")
 
 
-def icon_cells(name):
-    """Pixelarticons draw on a 24x24 grid with straight edges: rasterize at cell centres (nonzero rule)."""
+def icon_shapes(name):
+    """The icon's own <path>, <polygon> and <rect> elements. Both icon sets draw on a 24x24 grid with
+    whole-pixel coordinates, so they are embedded as they are: no rasterizing, no upscaler."""
     with open(os.path.join(TOOLS, "icons", f"{name}.svg"), encoding="utf-8") as f:
-        d = " ".join(re.findall(r'\sd="([^"]+)"', f.read()))
-    polys, cur, x, y, start = [], [], 0.0, 0.0, (0.0, 0.0)
-    for cmd, args in re.findall(r"([MmLlHhVvZz])([^MmLlHhVvZz]*)", d):
-        nums = [float(n) for n in re.findall(r"-?\d*\.?\d+", args)]
-        if cmd in "Zz":
-            if cur:
-                polys.append(cur)
-            cur, (x, y) = [], start
-            continue
-        step = 1 if cmd in "HhVv" else 2
-        for i in range(0, len(nums), step):
-            if cmd in "Mm":
-                nx, ny = (x + nums[i], y + nums[i + 1]) if cmd == "m" else (nums[i], nums[i + 1])
-                if i == 0:
-                    if cur:
-                        polys.append(cur)
-                    cur, start = [(nx, ny)], (nx, ny)
-                else:
-                    cur.append((nx, ny))
-                x, y = nx, ny
-            elif cmd in "Ll":
-                x, y = (x + nums[i], y + nums[i + 1]) if cmd == "l" else (nums[i], nums[i + 1])
-                cur.append((x, y))
-            elif cmd in "Hh":
-                x = x + nums[i] if cmd == "h" else nums[i]
-                cur.append((x, y))
-            else:
-                y = y + nums[i] if cmd == "v" else nums[i]
-                cur.append((x, y))
-    if cur:
-        polys.append(cur)
-
-    def winding(px, py):
-        wn = 0
-        for poly in polys:
-            for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
-                if y1 <= py < y2 and (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1) > 0:
-                    wn += 1
-                elif y2 <= py < y1 and (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1) < 0:
-                    wn -= 1
-        return wn
-
-    return {(c, r) for r in range(24) for c in range(24) if winding(c + 0.5, r + 0.5)}
-
-
-def scale2x(cells, n):
-    """Scale2x (EPX): double the grid, smoothing staircase diagonals; the classic pixel-art upscaler."""
-    out = set()
-    for y in range(n):
-        for x in range(n):
-            p = (x, y) in cells
-            a, b, c, d = (x, y - 1) in cells, (x + 1, y) in cells, (x - 1, y) in cells, (x, y + 1) in cells
-            e0 = a if (c == a and c != d and a != b) else p
-            e1 = b if (a == b and a != c and b != d) else p
-            e2 = c if (d == c and d != b and c != a) else p
-            e3 = d if (b == d and b != a and d != c) else p
-            for (dx, dy), on in (((0, 0), e0), ((1, 0), e1), ((0, 1), e2), ((1, 1), e3)):
-                if on:
-                    out.add((2 * x + dx, 2 * y + dy))
-    return out
-
-
-def icon_path(name):
-    """Path of the icon on a 48x48 grid after one Scale2x pass, one subpath per horizontal run.
-    A second pass breaks up the diagonals, so one is the limit."""
-    cells, n = scale2x(icon_cells(name), 24), 48
-    runs = []
-    for y in range(n):
-        x = 0
-        while x < n:
-            if (x, y) in cells:
-                start = x
-                while (x, y) in cells:
-                    x += 1
-                runs.append(f"M{start} {y}h{x - start}v1h{start - x}z")
-            x += 1
-    return "".join(runs)
+        src = f.read()
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", src, re.S).group(1)
+    assert re.fullmatch(r"\s*(<(path|polygon|rect)\s[^>]*/>\s*)+", inner), f"icon {name}: unexpected markup"
+    return re.sub(r'\s(fill|id|class)="[^"]*"', "", inner).strip()
 
 
 class Doc:
@@ -183,13 +111,12 @@ class Doc:
         return y
 
     def icon(self, name, x, y, scale, color):
-        """Icon drawn 24*scale px wide from its 48x48 Scale2x upscale."""
-        iid = f"i-{name}"
+        """Icon drawn 24*scale px wide; whole-number scales keep every pixel crisp."""
+        iid = "i-" + name.replace("/", "-")
         if iid not in self.defs:
-            self.defs[iid] = f'<path id="{iid}" d="{icon_path(name)}"/>'
-        unit = scale / 2
-        crisp = ' shape-rendering="crispEdges"' if unit == int(unit) else ""
-        self.body.append(f'<use href="#{iid}" fill="{color}" transform="translate({x:.0f} {y:.0f}) scale({unit:g})"{crisp}/>')
+            self.defs[iid] = f'<g id="{iid}">{icon_shapes(name)}</g>'
+        assert scale == int(scale), f"icon {name}: scale {scale} must be a whole number"
+        self.body.append(f'<use href="#{iid}" fill="{color}" transform="translate({x:.0f} {y:.0f}) scale({scale:g})" shape-rendering="crispEdges"/>')
 
     def rect(self, x, y, w, h, fill):
         self.body.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{fill}" shape-rendering="crispEdges"/>')
@@ -226,9 +153,12 @@ def counts(data):
 # ---------------------------------------------------------------- windows
 
 def emblem(doc, x, y, scale):
-    """Pixelarticons shield with the X0 monogram set inside it."""
-    doc.icon("shield", x, y, scale, GOLD)
-    doc.text("X0", x + 12 * scale, y + 11.8 * scale, 7 * scale, TEXT, BOLD, anchor="middle")
+    """Streamline's quartered Protect Guard shield (tools/icons/emblem, 21x21 grid) with X and 0
+    set diagonally in its two open quarters."""
+    doc.icon("emblem/shield", x, y, scale, GOLD)
+    size = 5.2 * scale
+    for ch, cx, cy in (("X", 13.5, 6.5), ("0", 7.5, 12.8)):
+        doc.text(ch, x + cx * scale, y + cy * scale + size * 0.36, size, TEXT, BOLD, anchor="middle")
 
 
 def header(data, narrow):
@@ -238,18 +168,18 @@ def header(data, narrow):
     if not narrow:
         w = 768
         doc = Doc(w, 0, label)
-        emblem(doc, PAD - 6, PAD - 6, 7)
+        emblem(doc, PAD - 6, PAD - 6, 8)
         x = PAD + 168 + 26
         doc.text(data["name"], x, PAD + 34, 40, TEXT, BOLD)
         doc.text(data["handle"], x, PAD + 70, 20, GOLD, BOLD)
         doc.text(f"  ·  {data['class']}  ·  Level {lv}", x + BOLD.width(data["handle"], 20), PAD + 70, 20, MUTED)
         y = doc.para(data["tagline"], x, PAD + 106, 18, TEXT, w - x - PAD)
-        doc.icon("languages", x, y - 4, 1, MUTED)
+        doc.icon("translate", x, y - 4, 1, MUTED)
         doc.text(data["languages"], x + 32, y + 13, 17, MUTED)
         doc.h = max(y + 30, PAD + 190) + PAD - 10
         return doc
     doc = Doc(CARD, 0, label)
-    emblem(doc, PAD - 4, PAD - 4, 4)
+    emblem(doc, PAD + 2, PAD + 2, 4)
     x = PAD + 96 + 14
     first, last = data["name"].split(" ", 1)
     doc.text(first, x, PAD + 30, 27, TEXT, BOLD)
@@ -258,7 +188,7 @@ def header(data, narrow):
     y = PAD + 122
     doc.text(f"{data['class']}  ·  Level {lv}", PAD, y, 17, MUTED)
     y = doc.para(data["tagline"], PAD, y + 30, 16, TEXT, CARD - 2 * PAD)
-    doc.icon("languages", PAD, y - 4, 1, MUTED)
+    doc.icon("translate", PAD, y - 4, 1, MUTED)
     doc.text(data["languages"], PAD + 32, y + 13, 16, MUTED)
     doc.h = y + 30 + PAD - 10
     return doc
@@ -319,8 +249,8 @@ def main_quest(p, h=None):
     doc.icon(p["icon"], PAD, PAD, 2, GOLD)
     x = PAD + 48 + 14
     y = doc.para(p["name"], x, PAD + 18, 20, TEXT, CARD - x - PAD, BOLD, 1.2)
-    doc.icon("play", x - 4, y - 14, 1, MINT)
-    doc.text(f"{p['action']} live", x + 20, y + 3, 16, MINT, BOLD)
+    doc.icon("play", x - 2, y - 14, 1, MINT)
+    doc.text(f"{p['action']} live", x + 28, y + 3, 16, MINT, BOLD)
     y = max(y + 22, PAD + 64) + 8
     y = doc.para(p["pitch"], PAD, y, 16, TEXT, CARD - 2 * PAD)
     doc.icon("trophy", PAD - 4, y - 8, 1, GOLD)
@@ -367,9 +297,9 @@ def build(data):
     h = max(attributes(data).h, inventory(data).h)
     put("attributes", attributes(data, h))
     put("inventory", inventory(data, h))
-    put("section-main", section("Main quests", "sword"))
-    put("section-side", section("Side quests", "map"))
-    put("section-contact", section("Contact", "mail"))
+    put("section-main", section("Main quests", "flag"))
+    put("section-side", section("Side quests", "location-pin"))
+    put("section-contact", section("Contact", "envelope"))
 
     main = [p for p in data["projects"] if p["kind"] == "main"]
     side = [p for p in data["projects"] if p["kind"] == "side"]
@@ -379,7 +309,7 @@ def build(data):
         for p in pair:
             put(f"quest-{p['id']}", main_quest(p, mh))
     cards = [(p["id"], p["name"], p["icon"], p["pitch"], f"{p['name']}: {p['pitch']}", p["url"]) for p in side]
-    cards.append(("now", "Now forging", "tools", data["now"] + ".", f"Now forging: {data['now']}.",
+    cards.append(("now", "Now forging", "cog", data["now"] + ".", f"Now forging: {data['now']}.",
                   "https://github.com/UNKNOWN-X0/The-Long-Table"))
     for j in range(0, len(cards), 2):
         pair = cards[j:j + 2]
@@ -388,7 +318,7 @@ def build(data):
             put(f"side-{cid}", side_quest(n, i, t, l, sh))
     c = data["contact"]
     put("contact-linkedin", contact("linkedin", "LinkedIn", c["linkedin_label"], f"LinkedIn: {c['linkedin_label']}"))
-    put("contact-email", contact("mail", "Email", c["email"], f"Email: {c['email']}"))
+    put("contact-email", contact("envelope", "Email", c["email"], f"Email: {c['email']}"))
 
     def alt(name):
         return re.search(r'aria-label="([^"]*)"', out[f"assets/{name}.svg"]).group(1)
