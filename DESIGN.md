@@ -119,7 +119,7 @@ Windows are rectangles with 3 px notched corners (one frame pixel stepped in). I
 
 ### Signature Component
 - **Attribute row:** skill icon at 1x (muted), skill name, a bar of one cell per public project (gold filled, indigo empty), the count in gold. Cell width is computed from the space left after the longest skill name.
-- **Emblem:** the Pixelarticons shield (`tools/icons/emblem/`, the one icon outside the main set, because it has no shield) at 168 px (96 px narrow) in gold with the X0 monogram in Bold text colour.
+- **Emblem:** Streamline's quartered Protect Guard shield (`tools/icons/emblem/`, CC BY 4.0, the one icon outside the main set, because it has none) on its 21×21 grid at 8x = 168 px (4x = 84 px narrow), in gold, with X and 0 in Bold text colour set diagonally in its two open quarters.
 
 ## Do's and Don'ts
 

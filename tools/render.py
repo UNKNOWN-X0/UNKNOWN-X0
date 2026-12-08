@@ -153,9 +153,12 @@ def counts(data):
 # ---------------------------------------------------------------- windows
 
 def emblem(doc, x, y, scale):
-    """Pixelarticons shield (tools/icons/emblem) with the X0 monogram set inside it."""
+    """Streamline's quartered Protect Guard shield (tools/icons/emblem, 21x21 grid) with X and 0
+    set diagonally in its two open quarters."""
     doc.icon("emblem/shield", x, y, scale, GOLD)
-    doc.text("X0", x + 12 * scale, y + 11.8 * scale, 7 * scale, TEXT, BOLD, anchor="middle")
+    size = 5.2 * scale
+    for ch, cx, cy in (("X", 13.5, 6.5), ("0", 7.5, 12.8)):
+        doc.text(ch, x + cx * scale, y + cy * scale + size * 0.36, size, TEXT, BOLD, anchor="middle")
 
 
 def header(data, narrow):
@@ -165,7 +168,7 @@ def header(data, narrow):
     if not narrow:
         w = 768
         doc = Doc(w, 0, label)
-        emblem(doc, PAD - 6, PAD - 6, 7)
+        emblem(doc, PAD - 6, PAD - 6, 8)
         x = PAD + 168 + 26
         doc.text(data["name"], x, PAD + 34, 40, TEXT, BOLD)
         doc.text(data["handle"], x, PAD + 70, 20, GOLD, BOLD)
@@ -176,7 +179,7 @@ def header(data, narrow):
         doc.h = max(y + 30, PAD + 190) + PAD - 10
         return doc
     doc = Doc(CARD, 0, label)
-    emblem(doc, PAD - 4, PAD - 4, 4)
+    emblem(doc, PAD + 2, PAD + 2, 4)
     x = PAD + 96 + 14
     first, last = data["name"].split(" ", 1)
     doc.text(first, x, PAD + 30, 27, TEXT, BOLD)
