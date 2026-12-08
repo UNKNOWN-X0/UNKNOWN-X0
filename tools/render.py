@@ -23,14 +23,16 @@ from fontTools.ttLib import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 
-# Colour roles per theme (OKLCH-derived; text pairs pass WCAG AA on GitHub's page colours,
+# Colour roles per theme, paired one to one: white <-> black, royal blue <-> crimson,
+# gold <-> silver; every role that is royal by day is crimson by night, every gold one silver.
+# (OKLCH-derived; text pairs pass WCAG AA on GitHub's page colours,
 # #ffffff light and #0d1117 dark; deco and icon colours pass 3:1). The images have no
 # ground of their own, so they sit on GitHub's page in either theme.
 THEMES = {
     "light": dict(text="#111e3b", muted="#4d5b77", accent="#214bc9", action="#214bc9", icon="#214bc9",
                   deco="#b88000", feat="#8e6201", empty="#e3e9f5", line="#c1d1f3", mono="#214bc9"),
-    "dark": dict(text="#e9ebee", muted="#adb1b7", accent="#ef656b", action="#ef656b", icon="#b9bec4",
-                 deco="#d02a3a", feat="#b9bec4", empty="#2a2e33", line="#35383d", mono="#e9ebee"),
+    "dark": dict(text="#e9ebee", muted="#adb1b7", accent="#ef656b", action="#ef656b", icon="#ef656b",
+                 deco="#b9bec4", feat="#b9bec4", empty="#2a2e33", line="#35383d", mono="#ef656b"),
 }
 C = dict(THEMES["light"])  # the theme being rendered; build() switches it
 
@@ -47,6 +49,7 @@ class Face:
         self.cmap = font.getBestCmap()
         self.glyphs = font.getGlyphSet()
         self.hmtx = font["hmtx"]
+        self.cap = font["OS/2"].sCapHeight / self.upm  # cap height per 1 px of font size
 
     def glyph(self, ch):
         return self.cmap.get(ord(ch)) or self.cmap[ord("?")]
@@ -144,13 +147,25 @@ def counts(data):
 
 # ---------------------------------------------------------------- windows
 
+def mid(cy, size, face):
+    """Baseline that centres a line's capitals on the height cy (icons are centred on their grid)."""
+    return cy + face.cap * size / 2
+
+
+def labelled(doc, icon, x, cy, size, text, color, face=None, icon_color=None, gap=8):
+    """A 24 px icon with one line of text beside it, both centred on cy."""
+    face = face or REGULAR
+    doc.icon(icon, x, cy - 12, 1, icon_color or C["icon"])
+    doc.text(text, x + 24 + gap, mid(cy, size, face), size, color, face)
+
+
 def emblem(doc, x, y, scale):
     """Streamline's quartered Protect Guard shield (tools/icons/emblem, 21x21 grid) with X and 0
-    set diagonally in its two open quarters."""
+    centred in its two open quarters, which run columns 11-15 / rows 4-9 and columns 5-9 / rows 10-15."""
     doc.icon("emblem/shield", x, y, scale, C["deco"])
-    size = 6 * scale
-    for ch, cx, cy in (("X", 13.5, 6.6), ("0", 7.5, 12.9)):
-        doc.text(ch, x + cx * scale, y + cy * scale + size * 0.34, size, C["mono"], DISPLAY, anchor="middle")
+    size = 7 * scale
+    for ch, cx, cy in (("X", 13.5, 7.0), ("0", 7.5, 13.0)):
+        doc.text(ch, x + cx * scale, y + mid(cy * scale, size, DISPLAY), size, C["mono"], DISPLAY, anchor="middle")
 
 
 def rule(doc, y, block=True):
@@ -164,38 +179,45 @@ def header(data, narrow):
     lv = level(data)
     label = (f"{data['name']} ({data['handle']}), {data['class']}, level {lv}. {data['tagline']} "
              f"Speaks {data['languages'].replace(' · ', ', ')}.")
+    rest = f"  ·  {data['class']}  ·  Level {lv}"
     if not narrow:
         doc = Doc(WIDE, 0, label)
-        emblem(doc, 0, PAD, 8)
+        top = PAD
+        emblem(doc, 0, top, 8)
         x = 168 + 32
-        doc.text(data["name"], x, PAD + 50, 60, C["text"], DISPLAY)
-        doc.text(data["handle"], x, PAD + 86, 19, C["accent"], SEMI)
-        doc.text(f"  ·  {data['class']}  ·  Level {lv}", x + SEMI.width(data["handle"], 19), PAD + 86, 19, C["muted"])
-        y = doc.para(data["tagline"], x, PAD + 120, 17, C["text"], WIDE - x, leading=1.5)
-        doc.icon("translate", x, y - 2, 1, C["icon"])
-        doc.text(data["languages"], x + 32, y + 15, 16, C["muted"])
-        doc.h = max(y + 28, PAD + 168) + PAD
+        name_base = top + DISPLAY.cap * 60          # name capitals start level with the shield top
+        doc.text(data["name"], x, name_base, 60, C["text"], DISPLAY)
+        y = name_base + 34
+        doc.text(data["handle"], x, y, 19, C["accent"], SEMI)
+        doc.text(rest, x + SEMI.width(data["handle"], 19), y, 19, C["muted"])
+        y = doc.para(data["tagline"], x, y + 34, 17, C["text"], WIDE - x, leading=1.5)
+        labelled(doc, "translate", x, y + 2, 16, data["languages"], C["muted"])
+        doc.h = max(y + 14, top + 168) + PAD
         return doc
     doc = Doc(CARD, 0, label)
-    emblem(doc, 0, PAD, 4)
+    top = PAD
+    emblem(doc, 0, top, 4)
     x = 84 + 18
-    first, last = data["name"].split(" ", 1)
-    doc.text(first, x, PAD + 34, 38, C["text"], DISPLAY)
-    doc.text(last, x, PAD + 68, 38, C["text"], DISPLAY)
-    y = PAD + 116
+    gap = (84 - 2 * DISPLAY.cap * 38) / 3            # two name lines spread evenly over the shield height
+    doc.text(data["name"].split(" ", 1)[0], x, top + gap + DISPLAY.cap * 38, 38, C["text"], DISPLAY)
+    doc.text(data["name"].split(" ", 1)[1], x, top + 84 - gap, 38, C["text"], DISPLAY)
+    y = top + 84 + 34
     doc.text(data["handle"], 0, y, 17, C["accent"], SEMI)
-    doc.text(f"  ·  {data['class']}  ·  Level {lv}", SEMI.width(data["handle"], 17), y, 17, C["muted"])
+    doc.text(rest, SEMI.width(data["handle"], 17), y, 17, C["muted"])
     y = doc.para(data["tagline"], 0, y + 30, 16, C["text"], CARD, leading=1.5)
-    doc.icon("translate", 0, y - 2, 1, C["icon"])
-    doc.text(data["languages"], 32, y + 15, 15, C["muted"])
-    doc.h = y + 28 + PAD
+    labelled(doc, "translate", 0, y + 2, 15, data["languages"], C["muted"])
+    doc.h = y + 14 + PAD
     return doc
 
 
 def heading(doc, title, y):
+    """Rule, then a window heading; returns the y where content starts."""
     rule(doc, y)
-    doc.text(title, 0, y + 38, 30, C["accent"], DISPLAY)
-    return y + 64
+    doc.text(title, 0, y + 22 + DISPLAY.cap * 30, 30, C["accent"], DISPLAY)
+    return y + 22 + DISPLAY.cap * 30 + 22
+
+
+ROW = 32  # attribute and inventory row pitch
 
 
 def attributes(data, h=None):
@@ -207,17 +229,17 @@ def attributes(data, h=None):
     y = heading(doc, "Attributes", PAD)
     name_w = max(REGULAR.width(s["name"], 15) for s in data["skills"].values())
     bx = 32 + name_w + 14
-    gap = 2
+    gap, bar = 2, 14
     cell = int((CARD - 24 - bx + gap) / total) - gap
     for k, s in rows:
-        doc.icon(s["icon"], 0, y - 2, 1, C["icon"])
-        doc.text(s["name"], 32, y + 15, 15, C["text"])
+        cy = y + ROW / 2
+        labelled(doc, s["icon"], 0, cy, 15, s["name"], C["text"])
         for i in range(total):
-            doc.rect(bx + i * (cell + gap), y + 3, cell, 14, C["deco"] if i < c[k] else C["empty"])
-        doc.text(str(c[k]), CARD, y + 16, 16, C["text"], SEMI, anchor="end")
-        y += 32
+            doc.rect(bx + i * (cell + gap), cy - bar / 2, cell, bar, C["deco"] if i < c[k] else C["empty"])
+        doc.text(str(c[k]), CARD, mid(cy, 16, SEMI), 16, C["text"], SEMI, anchor="end")
+        y += ROW
     y = doc.para(f"Each bar counts the projects that use the skill, out of {total} public projects.",
-                 0, y + 14, 13, C["muted"], CARD)
+                 0, y + 22, 13, C["muted"], CARD)
     doc.h = max(h or 0, y)
     return doc
 
@@ -226,68 +248,79 @@ def inventory(data, h=None):
     label = "Inventory: " + ", ".join(data["inventory"]) + "."
     doc = Doc(CARD, 0, label)
     y0 = heading(doc, "Inventory", PAD)
-    sw, sh, gap = (CARD - 10) / 2, 36, 10
+    sw, sh, gap = (CARD - 10) / 2, ROW - 4, 4      # rows share the attribute pitch
     for i, item in enumerate(data["inventory"]):
-        x = (i % 2) * (sw + gap)
-        y = y0 - 8 + (i // 2) * (sh + gap)
+        x = (i % 2) * (sw + gap * 2.5)
+        y = y0 + (i // 2) * ROW + 2
         doc.rect(x, y, sw, sh, C["line"])
         doc.rect(x + 2, y + 2, sw - 4, sh - 4, C["empty"])
-        doc.text(item, x + sw / 2, y + 23, 15, C["text"], anchor="middle")
+        doc.text(item, x + sw / 2, mid(y + sh / 2, 15, REGULAR), 15, C["text"], anchor="middle")
     rows = (len(data["inventory"]) + 1) // 2
-    doc.h = max(h or 0, y0 - 8 + rows * (sh + gap))
+    doc.h = max(h or 0, y0 + rows * ROW)
     return doc
 
 
 def section(title, icon, width=WIDE):
     doc = Doc(width, 76, title)
     rule(doc, 20)
-    doc.icon(icon, 0, 38, 1, C["accent"])
-    doc.text(title, 34, 60, 34, C["text"], DISPLAY)
+    labelled(doc, icon, 0, 52, 34, title, C["text"], DISPLAY, C["accent"], gap=10)
     return doc
 
 
-def card_head(doc, icon, name, y):
-    """Rule, then the 48 px icon and the title beside it; returns the title's x."""
-    rule(doc, y, block=False)
-    doc.icon(icon, 0, y + 20, 2, C["icon"])
-    return 48 + 16
+ICON_TOP = 22  # card icon top, below the card rule at y=0
+
+
+def card_head(doc, icon):
+    """Rule, then the 48 px icon; returns (title x, title baseline) with the title's capitals
+    starting level with the icon's drawn top (its grid leaves one pixel, 2 px at 2x)."""
+    rule(doc, 0, block=False)
+    doc.icon(icon, 0, ICON_TOP, 2, C["icon"])
+    return 48 + 16, ICON_TOP + 2
 
 
 def main_quest(p, h=None):
     label = f"{p['name']}: {p['pitch']} Feat: {p['fact']}. Built with {p['stack'].replace(' · ', ', ')}. {p['action']} it live."
     doc = Doc(CARD, 0, label)
-    x = card_head(doc, p["icon"], p["name"], 8)
-    y = doc.para(p["name"], x, 8 + 46, 28, C["text"], CARD - x, DISPLAY, 1.0)
-    doc.icon("play", x - 3, y - 13, 1, C["action"])
-    doc.text(f"{p['action']} live", x + 24, y + 4, 15, C["action"], SEMI)
-    y = max(y + 22, 8 + 84) + 10
+    x, top = card_head(doc, p["icon"])
+    size = 28
+    y = doc.para(p["name"], x, top + DISPLAY.cap * size, size, C["text"], CARD - x, DISPLAY, 1.0)
+    cy = y - size + 24                                           # action line centred 24 px below the last title baseline
+    labelled(doc, "play", x - 3, cy, 15, f"{p['action']} live", C["action"], SEMI, C["action"], gap=4)
+    y = max(cy + 12, ICON_TOP + 48) + 28
     y = doc.para(p["pitch"], 0, y, 15, C["text"], CARD, leading=1.5)
-    doc.icon("trophy", 0, y - 8, 1, C["deco"])
-    y = doc.para(p["fact"], 30, y + 8, 14, C["feat"], CARD - 30, leading=1.5)
+    first = y + 8
+    doc.icon("trophy", 0, first - REGULAR.cap * 14 / 2 - 12, 1, C["deco"])
+    y = doc.para(p["fact"], 30, first, 14, C["feat"], CARD - 30, leading=1.5)
     doc.text(p["stack"], 0, y + 6, 13, C["muted"])
     doc.h = max(h or 0, y + 6 + PAD + 8)
     return doc
 
 
+def side_title(doc, name, x, top):
+    """Title beside the icon, shrunk to clear the link mark, with the mark centred on its capitals."""
+    size = 26
+    while DISPLAY.width(name, size) > CARD - x - 32:
+        size -= 0.5
+    base = top + DISPLAY.cap * size
+    doc.text(name, x, base, size, C["text"], DISPLAY)
+    doc.icon("external-link", CARD - 24, base - DISPLAY.cap * size / 2 - 12, 1, C["action"])
+    return base
+
+
 def side_quest(name, icon, text, label, h=None):
     doc = Doc(CARD, 0, label)
-    x = card_head(doc, icon, name, 8)
-    size = 26
-    while DISPLAY.width(name, size) > CARD - x - 28:
-        size -= 0.5
-    doc.text(name, x, 8 + 44, size, C["text"], DISPLAY)
-    doc.icon("external-link", CARD - 22, 8 + 22, 1, C["action"])
-    y = doc.para(text, x, 8 + 70, 14, C["muted"], CARD - x, leading=1.5)
-    doc.h = max(h or 0, y + PAD - 6, 8 + 20 + 48 + PAD)
+    x, top = card_head(doc, icon)
+    base = side_title(doc, name, x, top)
+    y = doc.para(text, x, base + 26, 14, C["muted"], CARD - x, leading=1.5)
+    doc.h = max(h or 0, y + PAD - 6, ICON_TOP + 48 + PAD)
     return doc
 
 
 def contact(icon, name, value, label):
-    doc = Doc(CARD, 8 + 20 + 48 + PAD + 4, label)
-    x = card_head(doc, icon, name, 8)
-    doc.text(name, x, 8 + 44, 26, C["text"], DISPLAY)
-    doc.icon("external-link", CARD - 22, 8 + 22, 1, C["action"])
-    doc.text(value, x, 8 + 68, 14, C["muted"])
+    doc = Doc(CARD, ICON_TOP + 48 + PAD + 4, label)
+    x, top = card_head(doc, icon)
+    base = side_title(doc, name, x, top)
+    doc.text(value, x, ICON_TOP + 46, 14, C["muted"])   # value sits on the icon's bottom edge
     return doc
 
 
