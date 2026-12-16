@@ -129,6 +129,10 @@ Two OFL families in `tools/fonts/`, drawn as outlines so no font loads:
 
 Flat. Structure comes only from hairline rules, with no frames, shadows or panels.
 
+## Motion
+
+Only the header emblem moves: it drifts vertically by 2 px in a slow, 8-second loop. The README serves the original static header when the visitor prefers reduced motion; all other profile art stays still, and no information depends on movement.
+
 ## Alignment
 
 - **Text beside an icon:** text centres its capitals on the icon's centre (`mid()` and `labelled()` in `tools/render.py`, using each font's cap height). This covers attribute rows, section headings, the action line, the languages line and the link marks.
